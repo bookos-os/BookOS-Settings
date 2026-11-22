@@ -59,14 +59,31 @@ pub async fn disconnect_bluetooth(mac: String) -> String {
     system_client::perform(serde_json::json!({"operation":"bluetooth_disconnect","address":mac})).await
 }
 
+/// Generación del último descubrimiento pedido: el temporizador de apagado de
+/// una petición vieja no debe cortar el que acaba de renovar la siguiente.
+static BT_GENERACION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// `enabled` ausente = empezar. El descubrimiento se apaga solo a los 30 s salvo
+/// que se renueve; así, si la ventana muere con el escaneo activo (que pertenece
+/// al servicio, no a Ajustes), no se queda buscando indefinidamente.
 #[tauri::command]
-pub async fn bluetooth_scan() -> String {
-    let result = system_client::perform(serde_json::json!({"operation":"bluetooth_scan","enabled":true})).await;
-    if serde_json::from_str::<serde_json::Value>(&result).ok().is_some_and(|v|v["ok"] == true) {
-        tauri::async_runtime::spawn(async {
-            tokio::time::sleep(std::time::Duration::from_secs(15)).await;
-            system_client::perform(serde_json::json!({"operation":"bluetooth_scan","enabled":false})).await;
+pub async fn bluetooth_scan(enabled: Option<bool>) -> String {
+    use std::sync::atomic::Ordering::SeqCst;
+    let on = enabled.unwrap_or(true);
+    let generacion = BT_GENERACION.fetch_add(1, SeqCst) + 1;
+    let result = system_client::perform(serde_json::json!({"operation":"bluetooth_scan","enabled":on})).await;
+    let v = serde_json::from_str::<serde_json::Value>(&result).unwrap_or_default();
+    // BlueZ contesta «Operation already in progress» si otro cliente (el panel)
+    // ya está descubriendo; para nosotros eso es lo que queríamos.
+    let ya_activo = v["error"].as_str().is_some_and(|e| e.contains("InProgress") || e.contains("already in progress"));
+    if on && (v["ok"] == true || ya_activo) {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            if BT_GENERACION.load(SeqCst) == generacion {
+                system_client::perform(serde_json::json!({"operation":"bluetooth_scan","enabled":false})).await;
+            }
         });
+        return serde_json::json!({"ok":true}).to_string();
     }
     result
 }

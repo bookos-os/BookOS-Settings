@@ -6,7 +6,7 @@ export const searchIndex=[
 {id:'touchpadmouse',title:'Touchpad y ratón',subtitle:'Sensibilidad · Botones · Velocidad',keywords:['touchpad','raton','mouse','tactil','panel','gestos','tap','scroll','puntero','botones','velocidad','aceleracion']},
 {id:'sonido',title:'Sonido',subtitle:'Volumen · Salida',keywords:['sonido','volumen','audio','silencio','salida','sound','volume','mute','output','balance']},
 {id:'asistente',title:'Asistente de voz',subtitle:'Nombre · Tu voz · Activación',keywords:['asistente','voz','zenith','oye','okey','voice','assistant','microfono','escucha','jarvis','hotword','wake']},
-{id:'notificaciones',title:'Notificaciones',subtitle:'No molestar',keywords:['notificacion','alerta','dnd','notifications','alert','do not disturb']},
+{id:'notificaciones',title:'Notificaciones',subtitle:'No molestar · Concentración',keywords:['notificacion','alerta','dnd','notifications','alert','do not disturb','concentracion','focus','silenciadas','muted','trabajo','estudio','juego']},
 {id:'pantalla',title:'Pantalla',subtitle:'Brillo · Resolución · Escala',keywords:['pantalla','brillo','resolucion','display','blur','efectos','screen','brightness','resolution','escala','salvapantallas','screensaver','dvd','ondas']},
 {id:'bateria',title:'Batería',subtitle:'Energía · Carga · Samsung Book',keywords:['bateria','energia','carga','samsung','book','ventilador','rendimiento','battery','power','charge','performance','fan']},
 {id:'bloqueo',title:'Pantalla de bloqueo',subtitle:'Bloqueo · Reloj',keywords:['bloqueo','lock','aod','huella','lockscreen','biometrics','fingerprint']},
@@ -31,7 +31,9 @@ export const searchIndex=[
 export const subSearchIndex=[
 {parent:'inicio',title:'Número de escritorios',keywords:['escritorios','virtuales']},
 {parent:'avanzadas',title:'Actividades dinámicas',keywords:['actividades','temporizador','animaciones']},
-{parent:'accesibilidad',title:'Reducir efectos y animaciones',keywords:['efectos','animaciones','reducidos']},
+{parent:'accesibilidad',title:'Reducir efectos y animaciones',keywords:['efectos','animaciones','reducidos','movimiento','reducir','motion','reduce','mareo']},
+{parent:'accesibilidad',title:'Teclas especiales',keywords:['teclas','pegajosas','especiales','sticky','mayus','ctrl','alt','modificador']},
+{parent:'accesibilidad',title:'Teclas lentas',keywords:['teclas','lentas','retardo','slow','temblor','pulsacion','delay']},
 {parent:'bloqueo',title:'Bloqueo por inactividad',keywords:['inactividad','bloqueo','suspension']},
 // Funciones nuevas (sub-páginas dentro de páginas existentes)
 {parent:'pantalla',title:'Salvapantallas',keywords:['salvapantallas','screensaver','dvd','ondas','estela','rebote','inactividad']},
@@ -42,8 +44,13 @@ export const subSearchIndex=[
 {parent:'pantalla',title:'Brillo',keywords:['brillo','brightness','luminosidad']},
 {parent:'pantalla',title:'Resolución',keywords:['resolucion','tamaño','pixel']},
 {parent:'pantalla',title:'Tasa de refresco',keywords:['refresco','hz','60','120','frecuencia']},
+{parent:'pantalla',title:'Límite de refresco VRR',keywords:['vrr','refresco','limite','hz','48','60','90','120','variable','refresh']},
 {parent:'pantalla',title:'Escala',keywords:['escala','zoom','dpi']},
+{parent:'pantalla',title:'Tamaño del texto',keywords:['texto','letra','fuente','grande','text','font','size']},
+{parent:'pantalla',title:'Tamaño del cursor',keywords:['cursor','puntero','raton','grande','pointer','mouse','size']},
+{parent:'pantalla',title:'Alto contraste',keywords:['contraste','contrast','accesibilidad','vision','visión','increase']},
 // Bateria
+{parent:'bateria',title:'Modo de bajo consumo',keywords:['bajo consumo','low power','ahorro','48','vrr','efectos','fondos','power-saver']},
 {parent:'bateria',title:'Modo de rendimiento',keywords:['rendimiento','performance','balanced','silencioso','potencia']},
 {parent:'bateria',title:'Protección de batería',keywords:['proteccion','limite','80','tope']},
 {parent:'bateria',title:'Modo ventilador',keywords:['ventilador','fan','silencio','ruido']},
@@ -66,8 +73,13 @@ export const subSearchIndex=[
 {parent:'bloqueo',title:'Personalizar',keywords:['reloj','avatar','tamaño','posicion','altura','musica','personalizar','fuente','grosor','letra']},
 // Notificaciones
 {parent:'notificaciones',title:'No molestar (DND)',keywords:['dnd','molestar','silencio']},
+{parent:'notificaciones',title:'Modos de concentración',keywords:['concentracion','focus','trabajo','estudio','juego','pantalla completa']},
+{parent:'notificaciones',title:'Aplicaciones silenciadas',keywords:['silenciadas','muted','apps','aplicaciones','notificaciones']},
 {parent:'notificaciones',title:'Notificaciones',keywords:['notificacion','alerta','aviso']},
 // Inicio
+{parent:'inicio',title:'Apertura de ventanas',keywords:['ventanas','apertura','maximizada','pantalla completa','normal','fullscreen']},
+// Touchpad y ratón
+{parent:'touchpadmouse',title:'Agitar el ratón para encontrar el cursor',keywords:['agitar','raton','cursor','localizar','encontrar','shake','pointer']},
 // Fondos
 {parent:'fondos',title:'Fondo de pantalla',keywords:['fondo','wallpaper','imagen']},
 {parent:'fondos',title:'Paleta de colores',keywords:['paleta','colores','acento','tono']},

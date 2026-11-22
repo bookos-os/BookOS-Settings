@@ -28,13 +28,34 @@ const WIDGETS_BARRA={
     trafico:['Tráfico de red','Bajada y subida'],
     consumo:['Consumo','Vatios que gasta o carga la batería']
 };
+// Los SVG son tal cual los de bookos-shell/assets/iconos (con su grosor y su
+// ajuste óptico), cambiando solo el blanco por currentColor: lo que se ve aquí
+// es lo que dibuja el panel. Escritorios es el icono «monitor» con la cifra,
+// y la batería simple, el escalón «bateria-50»; la batería con porcentaje la
+// dibuja el panel por código, esta es una aproximación.
+const ICONO_WIDGET={
+    escritorios:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3.5"/><path d="M8 21h8M12 17v4"/></svg><span class="pw-txt">1</span>`,
+    bateria:`<span class="pw-rayo"><svg viewBox="2 1 12 14" fill="currentColor"><path fill-rule="evenodd" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z" clip-rule="evenodd"/></svg></span><span class="pw-pila"><i></i><b>80</b></span>`,
+    'bateria-simple':`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5402" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(0.9739) translate(-12.0000 -12.8000)"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10.5h.375c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125H21M4.5 10.5h6.75V15H4.5v-4.5ZM3.75 18h15A2.25 2.25 0 0 0 21 15.75v-6a2.25 2.25 0 0 0-2.25-2.25h-15A2.25 2.25 0 0 0 1.5 9.75v6A2.25 2.25 0 0 0 3.75 18Z"/></g></svg>`,
+    bluetooth:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6970" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(0.8839) translate(-12.0000 -12.0000)"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></g></svg>`,
+    red:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5000" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(1.0000) translate(-12.0000 -12.5000)"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></g></svg>`,
+    volumen:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(1.0206) translate(-11.7500 -12.0000)"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M15.4 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M18.9 5.4a9.2 9.2 0 0 1 0 13.2"/></g></svg>`,
+    brillo:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/></svg>`,
+    notificaciones:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>`,
+    control:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.2727" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(1.1786) translate(-12.0000 -12.0000)"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></g></svg>`,
+    // d/M/yy H:mm sin ceros delante, el formato de reloj.rs.
+    reloj:`<span class="pw-txt">${(f=>`${f.getDate()}/${f.getMonth()+1}/${String(f.getFullYear()%100).padStart(2,'0')} ${f.getHours()}:${String(f.getMinutes()).padStart(2,'0')}`)(new Date())}</span>`,
+    monitor:'<span class="pw-txt">CPU 12%</span>',
+    trafico:'<span class="pw-txt">↓ 1,2 MB/s</span>',
+    consumo:'<span class="pw-txt">7,5 W</span>'
+};
 // Menú y deslizador propios en vez de <select> e <input type=number>: el menú
 // nativo de WebKitGTK es un GtkMenu sin tema y la casilla numérica sale blanca
 // y corta decimales («0,0799» en la posición del reloj).
-function select(key,label,value,values){
+function select(key,label,value,values,subtitle=''){
     const current=values.find(([id])=>String(id)===String(value));
     const name=current?current[1]:String(value??'');
-    return renderRowItem(label,'',`<button type="button" class="bk-select" data-choice="${esc(key)}" data-options="${esc(JSON.stringify(values))}" data-value="${esc(value??'')}" title="${esc(name)}" aria-haspopup="listbox"><span>${esc(name)}</span></button>`);
+    return renderRowItem(label,subtitle,`<button type="button" class="bk-select" data-choice="${esc(key)}" data-options="${esc(JSON.stringify(values))}" data-value="${esc(value??'')}" title="${esc(name)}" aria-haspopup="listbox"><span>${esc(name)}</span></button>`);
 }
 // La temperatura se dice con palabras además de en kelvin: «4000 K» no le
 // dice nada a casi nadie, «Cálida» sí. 6500 K es el blanco del panel.
@@ -719,6 +740,7 @@ export async function input(c){
             ejes(range('velocidad_touchpad','Velocidad del touchpad',d.velocidad_touchpad,-1,1,.1,'dec'),'Lenta','Rápida'),
             ejes(range('velocidad_raton','Velocidad del ratón',d.velocidad_raton,-1,1,.1,'dec'),'Lenta','Rápida'),
             toggle('toque_para_clic','Tocar para hacer clic',d.toque_para_clic,'Un toque con un dedo hace clic'),
+            ...(d.agitar_cursor!==undefined?[toggle('agitar_cursor','Agitar el ratón para encontrar el cursor',d.agitar_cursor??true,'Agranda el cursor brevemente al agitar el ratón o el touchpad')]:[]),
         ]],
         ['',[toggle('scroll_natural','Desplazamiento natural',d.scroll_natural,'El contenido sigue el movimiento de los dedos')]],
         ['',GESTOS.map(([id,titulo,como])=>`<div class="detail-item detail-item-row tp-gesto" data-gesto="${id}" tabindex="0"><div class="detail-texts"><span class="dt">${esc(_tr(titulo))}</span><span class="ds">${esc(_tr(como))}</span></div></div>`)],
@@ -737,6 +759,8 @@ export async function input(c){
     const estado=()=>{
         vista.classList.toggle('natural',c.querySelector('[data-toggle="scroll_natural"]').classList.contains('active'));
         vista.classList.toggle('sin-toque',!c.querySelector('[data-toggle="toque_para_clic"]').classList.contains('active'));
+        const ag=c.querySelector('[data-toggle="agitar_cursor"]');
+        if(ag)vista.classList.toggle('sin-agitar',!ag.classList.contains('active'));
     };
     // El recorrido del cursor crece con la velocidad: -1..1 se lleva a 0,6..2,4
     // veces lo que se mueve el dedo.
@@ -747,8 +771,9 @@ export async function input(c){
         f.addEventListener('mouseenter',()=>mostrar(demo,el));
         f.addEventListener('focusin',()=>mostrar(demo,el));
     };
-    for(const [clave,demo] of Object.entries({velocidad_touchpad:'velocidad',velocidad_raton:'velocidad',toque_para_clic:'toque',scroll_natural:'scroll'})){
+    for(const [clave,demo] of Object.entries({velocidad_touchpad:'velocidad',velocidad_raton:'velocidad',toque_para_clic:'toque',agitar_cursor:'agitar',scroll_natural:'scroll'})){
         const el=c.querySelector(`[data-config="${clave}"],[data-toggle="${clave}"]`);
+        if(!el)continue;
         fila(el,demo);
         if(el.type==='range')el.addEventListener('input',()=>velocidad(el));
         // Después del click de setupToggle, que es quien cambia la clase.
@@ -822,6 +847,23 @@ const escritorioMini=(clase,conVentana=true)=>`<span class="ap-mini ${clase}"><s
 // sonido, ni avisos en la pantalla de bloqueo: copiar esas filas de macOS
 // sería poner interruptores que no hacen nada. Los tiempos y la posición del
 // aviso están fijos en bookos-shell/src/toast.rs; se cuentan, no se ajustan.
+const MODOS_CONC=[
+    ['','Desactivado','Recibe todas las notificaciones'],
+    ['trabajo','Trabajo','Solo avisos de las apps permitidas para trabajo'],
+    ['estudio','Estudio','Solo avisos de las apps permitidas para estudio'],
+    ['juego','Juego','Solo avisos de las apps permitidas mientras juegas'],
+    ['no_molestar','No molestar','Bloquea avisos no urgentes'],
+];
+const MODOS_CONC_EDIT=MODOS_CONC.filter(([id])=>id!=='');
+function clonarPermitidas(raw){
+    const mapa={};
+    if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
+        for(const [k,v] of Object.entries(raw)){
+            if(Array.isArray(v))mapa[k]=v.map(String);
+        }
+    }
+    return mapa;
+}
 export async function notifications(c){
     c.innerHTML=renderHeader('Notificaciones')+renderSkeleton(2);
     const [d,fondo,ajuste,dnd]=await Promise.all([
@@ -836,6 +878,38 @@ export async function notifications(c){
     // panel y el aviso arriba a la derecha, donde lo pone toast.rs.
     const mini=clase=>`<span class="ap-mini ${tono} ${clase}"><span class="ap-panel"><span class="ap-campana"></span></span>${ventana}<span class="ap-aviso"><i></i><span class="ap-linea"></span><span class="ap-linea corta"></span></span><span class="ap-dock"><i></i><i></i><i></i><i></i></span></span>`;
     let silencio=dnd.error?null:dnd.dnd_active;
+    const hayConc=d.modo_concentracion!==undefined||d.concentracion_auto_juego!==undefined||d.concentracion_permitidas!==undefined;
+    let modoConc=typeof d.modo_concentracion==='string'?d.modo_concentracion:'';
+    let modoEdit=MODOS_CONC_EDIT.some(([id])=>id===modoConc)?modoConc:'trabajo';
+    let permitidas=clonarPermitidas(d.concentracion_permitidas);
+    const haySilenciadas=Array.isArray(d.notificaciones_silenciadas);
+    let silenciadas=haySilenciadas?d.notificaciones_silenciadas.map(String):[];
+    const nombreModo=id=>{const m=MODOS_CONC.find(([k])=>k===id);return m?_tr(m[1]):id;};
+    const renderPermitidasHtml=()=>{
+        const lista=permitidas[modoEdit]||[];
+        if(!lista.length)return `<span class="ds noti-empty">${_tr('No hay aplicaciones permitidas para este modo.')}</span>`;
+        return `<div class="noti-chips">${lista.map((app,i)=>`<span class="noti-chip"><span class="noti-chip-name">${esc(app)}</span><button type="button" class="noti-chip-rm" data-perm-rm="${i}" aria-label="${esc(_tr('Quitar'))} ${esc(app)}" title="${esc(_tr('Quitar'))}">×</button></span>`).join('')}</div>`;
+    };
+    const renderSilenciadasHtml=()=>{
+        if(!silenciadas.length)return `<span class="ds noti-empty">${_tr('No hay aplicaciones silenciadas.')}</span>`;
+        return `<div class="noti-app-list">${silenciadas.map((app,i)=>`<div class="noti-app-row"><span class="noti-app-name">${esc(app)}</span><button type="button" class="btn btn-secondary btn-sm" data-mute-rm="${i}">${_tr('Quitar silencio')}</button></div>`).join('')}</div>`;
+    };
+    const seccionConc=hayConc?`${renderSection('Concentración')}
+        <div class="theme-block">
+            ${d.modo_concentracion!==undefined?renderRowItem('Modo de concentración','Silencia avisos salvo de las aplicaciones permitidas',`<button type="button" class="bk-select" id="noti-modo-btn" data-value="${esc(modoConc)}" aria-haspopup="listbox"><span>${esc(nombreModo(modoConc))}</span></button>`):''}
+            ${d.concentracion_auto_juego!==undefined?toggle('concentracion_auto_juego','Activar concentración automáticamente a pantalla completa',d.concentracion_auto_juego??true,'Activa el modo Juego al abrir una app o juego a pantalla completa'):''}
+            ${d.concentracion_permitidas!==undefined?`<div class="theme-block-divider"></div>
+            <div class="ap-cab"><span class="dt">${_tr('Aplicaciones permitidas')}</span><span class="ds">${_tr('Sus avisos pasan aunque este modo esté activo')}</span></div>
+            <div class="bk-seg noti-modos-seg" role="tablist" aria-label="${esc(_tr('Modos de concentración'))}">${MODOS_CONC_EDIT.map(([id,lbl])=>`<button type="button" class="bk-seg-btn${id===modoEdit?' active':''}" role="tab" aria-selected="${id===modoEdit}" data-conc-tab="${id}">${_tr(lbl)}</button>`).join('')}</div>
+            <div id="noti-perm-list">${renderPermitidasHtml()}</div>
+            <div class="noti-add-row"><input type="text" class="noti-input" id="noti-perm-in" placeholder="${esc(_tr('Nombre de la aplicación'))}" aria-label="${esc(_tr('Añadir aplicación permitida'))}"><button type="button" class="btn btn-primary btn-sm" id="noti-perm-add">${_tr('Añadir')}</button></div>`:''}
+        </div>`:'';
+    const seccionSilenciadas=haySilenciadas?`${renderSection('Aplicaciones silenciadas')}
+        <div class="theme-block">
+            <div class="ap-cab"><span class="ds">${_tr('Sus avisos no aparecen en pantalla. También puedes gestionarlas desde el menú ⋯ de las notificaciones del panel.')}</span></div>
+            <div class="noti-add-row"><input type="text" class="noti-input" id="noti-mute-in" placeholder="${esc(_tr('Nombre de la aplicación'))}" aria-label="${esc(_tr('Añadir aplicación silenciada'))}"><button type="button" class="btn btn-primary btn-sm" id="noti-mute-add">${_tr('Añadir')}</button></div>
+            <div id="noti-muted-list">${renderSilenciadasHtml()}</div>
+        </div>`:'';
     c.innerHTML=renderHeader('Notificaciones')+`<div class="ap" style="--ap-acento:${colorAcento(d.acento,oscuro)}${fondo?`;--ap-fondo:url('${esc(fondo)}')`:''}">
         <div class="theme-block">
             <div class="ap-cab"><span class="dt">${_tr('Avisos')}</span><span class="ds">${_tr('Salen arriba a la derecha y se guardan en la campana del panel, que conserva los 20 últimos. Pasa el puntero por encima para verlo.')}</span></div>
@@ -848,17 +922,169 @@ export async function notifications(c){
             <div class="theme-block-divider"></div>
             ${renderRowItem('Probar un aviso','Se ven hasta tres a la vez, unos 5 segundos; los urgentes, 10.',`<button type="button" class="btn btn-secondary btn-sm" id="noti-probar">${_tr('Probar')}</button>`)}
         </div>
+        ${seccionConc}
+        ${seccionSilenciadas}
         <div class="theme-block">
             ${toggle('UpdateNotifications','Avisos de actualizaciones',ajuste!=='false','Ajustes avisa cuando hay una versión nueva de BookOS.')}
         </div>
     </div>`;
+    const syncModoEdit=id=>{
+        if(!MODOS_CONC_EDIT.some(([k])=>k===id))return;
+        modoEdit=id;
+        c.querySelectorAll('[data-conc-tab]').forEach(b=>{
+            const on=b.dataset.concTab===modoEdit;
+            b.classList.toggle('active',on);
+            b.setAttribute('aria-selected',String(on));
+        });
+        const pl=c.querySelector('#noti-perm-list');
+        if(pl)pl.innerHTML=renderPermitidasHtml();
+    };
     c.querySelectorAll('[data-silencio]').forEach(b=>b.addEventListener('click',async()=>{
         const valor=b.dataset.silencio==='true',antes=silencio;
         if(valor===antes)return;
         marcar(c,'silencio',valor);silencio=valor;
-        try{parseServiceResult(await tauriInvoke('toggle_dnd',{enable:valor}));}
+        try{
+            parseServiceResult(await tauriInvoke('toggle_dnd',{enable:valor}));
+            const d2=await config().catch(()=>null);
+            if(d2&&typeof d2.modo_concentracion==='string'){
+                modoConc=d.modo_concentracion=d2.modo_concentracion;
+                const mb=c.querySelector('#noti-modo-btn');
+                if(mb){mb.dataset.value=modoConc;mb.querySelector('span').textContent=nombreModo(modoConc);}
+            }
+        }
         catch(e){marcar(c,'silencio',antes);silencio=antes;toast(String(e),'❌');}
     }));
+    const modoBtn=c.querySelector('#noti-modo-btn');
+    modoBtn?.addEventListener('click',()=>{
+        popoverSelect(modoBtn.closest('.detail-item'),{
+            title:_tr('Modo de concentración'),
+            options:MODOS_CONC.map(([val,label,sub])=>({val,label:esc(_tr(label)),sub:esc(_tr(sub))})),
+            current:modoConc,
+            onSelect:async val=>{
+                if(val===modoConc)return;
+                modoBtn.disabled=true;
+                try{
+                    await save({modo_concentracion:val});
+                    modoConc=d.modo_concentracion=val;
+                    modoBtn.dataset.value=val;
+                    modoBtn.querySelector('span').textContent=nombreModo(val);
+                    syncModoEdit(val);
+                    const dnd2=await tauriInvoke('get_dnd_status').then(parseServiceResult).catch(()=>null);
+                    if(dnd2&&typeof dnd2.dnd_active==='boolean'){silencio=dnd2.dnd_active;marcar(c,'silencio',silencio);}
+                }catch(e){toast(String(e),'❌');}
+                finally{modoBtn.disabled=false;}
+            },
+        });
+    });
+    if(d.concentracion_auto_juego!==undefined){
+        setupToggle('concentracion_auto_juego',async active=>{
+            await save({concentracion_auto_juego:active});
+            d.concentracion_auto_juego=active;
+        });
+    }
+    c.querySelectorAll('[data-conc-tab]').forEach(b=>b.addEventListener('click',()=>syncModoEdit(b.dataset.concTab)));
+    const validarApp=(input,lista)=>{
+        const nombre=input.value.trim();
+        if(!nombre)return null;
+        if(nombre.includes(',')){toast(_tr('El nombre no puede contener comas'),'⚠');return null;}
+        if(lista.some(x=>x.toLowerCase()===nombre.toLowerCase())){toast(_tr('Esa aplicación ya está en la lista'),'ℹ');input.value='';return null;}
+        return nombre;
+    };
+    const permIn=c.querySelector('#noti-perm-in'),permAdd=c.querySelector('#noti-perm-add'),permList=c.querySelector('#noti-perm-list');
+    const guardarPermitidas=async(nextList,clearInput=false)=>{
+        const nextMap=clonarPermitidas(permitidas);
+        nextMap[modoEdit]=nextList;
+        if(permAdd)permAdd.disabled=true;
+        try{
+            await save({concentracion_permitidas:nextMap});
+            permitidas=d.concentracion_permitidas=nextMap;
+            if(clearInput&&permIn)permIn.value='';
+            if(permList)permList.innerHTML=renderPermitidasHtml();
+        }catch(e){toast(String(e),'❌');}
+        finally{if(permAdd)permAdd.disabled=false;}
+    };
+    const addPerm=()=>{
+        if(!permIn)return;
+        const actual=permitidas[modoEdit]||[];
+        const nombre=validarApp(permIn,actual);
+        if(!nombre)return;
+        return guardarPermitidas([...actual,nombre],true);
+    };
+    permAdd?.addEventListener('click',addPerm);
+    permIn?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPerm();}});
+    permList?.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-perm-rm]');if(!btn)return;
+        const idx=Number(btn.dataset.permRm);
+        const actual=permitidas[modoEdit]||[];
+        return guardarPermitidas(actual.filter((_,i)=>i!==idx));
+    });
+    const muteIn=c.querySelector('#noti-mute-in'),muteAdd=c.querySelector('#noti-mute-add'),muteList=c.querySelector('#noti-muted-list');
+    const guardarSilenciadas=async(next,clearInput=false)=>{
+        if(muteAdd)muteAdd.disabled=true;
+        try{
+            await save({notificaciones_silenciadas:next});
+            silenciadas=d.notificaciones_silenciadas=next;
+            if(clearInput&&muteIn)muteIn.value='';
+            if(muteList)muteList.innerHTML=renderSilenciadasHtml();
+        }catch(e){toast(String(e),'❌');}
+        finally{if(muteAdd)muteAdd.disabled=false;}
+    };
+    const addMute=()=>{
+        if(!muteIn)return;
+        const nombre=validarApp(muteIn,silenciadas);
+        if(!nombre)return;
+        return guardarSilenciadas([...silenciadas,nombre],true);
+    };
+    muteAdd?.addEventListener('click',addMute);
+    muteIn?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMute();}});
+    muteList?.addEventListener('click',e=>{
+        const btn=e.target.closest('[data-mute-rm]');if(!btn)return;
+        const idx=Number(btn.dataset.muteRm);
+        return guardarSilenciadas(silenciadas.filter((_,i)=>i!==idx));
+    });
+    if(hayConc||haySilenciadas){
+        const refrescarNoti=async()=>{
+            if(document.hidden)return;
+            if(!c.querySelector('#noti-muted-list')&&!c.querySelector('#noti-perm-list')&&!c.querySelector('#noti-modo-btn'))return;
+            try{
+                const [d2,dnd2]=await Promise.all([
+                    config().catch(()=>null),
+                    tauriInvoke('get_dnd_status').then(parseServiceResult).catch(()=>null),
+                ]);
+                if(!c.querySelector('#noti-muted-list')&&!c.querySelector('#noti-perm-list')&&!c.querySelector('#noti-modo-btn'))return;
+                if(dnd2&&typeof dnd2.dnd_active==='boolean'){silencio=dnd2.dnd_active;marcar(c,'silencio',silencio);}
+                if(d2){
+                    Object.assign(d,d2);
+                    if(typeof d2.modo_concentracion==='string'){
+                        modoConc=d2.modo_concentracion;
+                        const mb=c.querySelector('#noti-modo-btn');
+                        if(mb){mb.dataset.value=modoConc;mb.querySelector('span').textContent=nombreModo(modoConc);}
+                    }
+                    if(typeof d2.concentracion_auto_juego==='boolean'){
+                        const jt=c.querySelector('[data-toggle="concentracion_auto_juego"]');
+                        if(jt&&!jt.dataset.pending){jt.classList.toggle('active',d2.concentracion_auto_juego);jt.setAttribute('aria-checked',String(d2.concentracion_auto_juego));}
+                    }
+                    if(d2.concentracion_permitidas&&typeof d2.concentracion_permitidas==='object'){
+                        permitidas=clonarPermitidas(d2.concentracion_permitidas);
+                        const pl=c.querySelector('#noti-perm-list');
+                        if(pl)pl.innerHTML=renderPermitidasHtml();
+                    }
+                    if(Array.isArray(d2.notificaciones_silenciadas)){
+                        silenciadas=d2.notificaciones_silenciadas.map(String);
+                        const ml=c.querySelector('#noti-muted-list');
+                        if(ml)ml.innerHTML=renderSilenciadasHtml();
+                    }
+                }
+            }catch{}
+        };
+        const onVis=()=>{if(!document.hidden)refrescarNoti();};
+        document.addEventListener('visibilitychange',onVis);
+        window.addEventListener('focus',refrescarNoti);
+        (window._pageCleanups ||= []).push(()=>{
+            document.removeEventListener('visibilitychange',onVis);
+            window.removeEventListener('focus',refrescarNoti);
+        });
+    }
     setupToggle('UpdateNotifications',active=>setSetting('UpdateNotifications',String(active)));
     const probar=c.querySelector('#noti-probar');
     probar.addEventListener('click',async()=>{
@@ -910,6 +1136,14 @@ export async function home(c){
     let panelTam=d.panel_tamano||'mediano';
     const altosPanel={pequeno:28,mediano:34,grande:40};
     const segPanel=[['pequeno','Pequeña'],['mediano','Mediana'],['grande','Grande']].map(([v,t])=>`<button type="button" class="bk-seg-btn${v===panelTam?' active':''}" data-panel-tam="${v}" aria-pressed="${v===panelTam}">${esc(_tr(t))}</button>`).join('');
+    const APERTURA_OPCIONES=[
+        ['normal','Normal','Tamaño flotante por defecto'],
+        ['maximizada','Maximizada','Ocupa el área útil respetando panel y dock'],
+        ['pantalla_completa','Pantalla completa','Pantalla completa real, sin panel ni dock'],
+    ];
+    let apertura=APERTURA_OPCIONES.some(([id])=>id===d.apertura_ventanas)?d.apertura_ventanas:'normal';
+    const descApertura=v=>(APERTURA_OPCIONES.find(([id])=>id===v)||APERTURA_OPCIONES[0])[2];
+    const segApertura=APERTURA_OPCIONES.map(([v,lbl])=>`<button type="button" class="bk-seg-btn${v===apertura?' active':''}" role="radio" aria-checked="${v===apertura}" data-apertura="${v}">${esc(_tr(lbl))}</button>`).join('');
     // Los widgets de la barra: la lista es de izquierda a derecha y el último
     // queda pegado a la esquina. Ocultar es sacarlo de la lista; añadir, meterlo
     // al final.
@@ -917,23 +1151,29 @@ export async function home(c){
     // de `Config::default` en bookos-shell/src/config.rs y hay que mantenerlos
     // a la par.
     const WIDGETS_DEFECTO=['escritorios','bateria','bluetooth','red','volumen','brillo','notificaciones','control','reloj'];
-    let widgetsBarra=Array.isArray(d.derecha)?[...d.derecha]:[];
+    // widgetsBarra es el borrador; solo `Aplicar` lo guarda. widgetsGuardados
+    // es lo que el compositor tiene ahora.
+    let widgetsGuardados=Array.isArray(d.derecha)?[...d.derecha]:[];
+    let widgetsBarra=[...widgetsGuardados];
+    const mismaLista=(a,b)=>a.length===b.length&&a.every((w,i)=>w===b[i]);
     const hayWidgets=Array.isArray(d.widgets_disponibles);
     const nombreWidget=w=>_tr((WIDGETS_BARRA[w]||[w])[0]);
     const textosWidget=w=>{
         const desc=(WIDGETS_BARRA[w]||[])[1];
         return `<div class="detail-texts"><span class="dt">${esc(nombreWidget(w))}</span>${desc?`<span class="ds">${esc(_tr(desc))}</span>`:''}</div>`;
     };
-    const chipWidget=w=>{
+    const chipWidget=(w,conNombre)=>{
         const desc=(WIDGETS_BARRA[w]||[])[1];
-        return `<button type="button" class="pw-chip" data-w="${esc(w)}"${desc?` title="${esc(_tr(desc))}"`:''}>${esc(nombreWidget(w))}</button>`;
+        const nombre=nombreWidget(w);
+        return `<button type="button" class="pw-chip" data-w="${esc(w)}" aria-label="${esc(nombre)}" title="${esc(desc?`${nombre} · ${_tr(desc)}`:nombre)}">${ICONO_WIDGET[w]||''}${conNombre||!ICONO_WIDGET[w]?`<span class="pw-nom">${esc(nombre)}</span>`:''}</button>`;
     };
     const htmlWidgets=()=>{
         const libres=d.widgets_disponibles.filter(w=>!widgetsBarra.includes(w));
-        const porDefecto=widgetsBarra.length===WIDGETS_DEFECTO.length&&widgetsBarra.every((w,i)=>w===WIDGETS_DEFECTO[i]);
-        return `<div class="detail-item detail-item-row pw-cab"><div class="detail-texts"><span class="dt">${esc(_tr('Widgets'))}</span><span class="ds">${esc(_tr('Arrastra los widgets para ordenarlos en la barra, de izquierda a derecha; el último queda pegado a la esquina. Suéltalos en la caja de abajo para quitarlos y arrástralos de ahí a la barra para añadirlos.'))}</span></div><button type="button" class="btn btn-secondary" id="pw-restablecer"${porDefecto?' disabled':''}>${esc(_tr('Restablecer'))}</button></div>
-            <div class="esc-vista pw-vista ${oscuro?'oscuro':'claro'}"><div class="esc-panel pw-zona pw-zona-barra" data-zona="barra" style="--alto:${altosPanel[panelTam]}px">${widgetsBarra.map(chipWidget).join('')}<span class="pw-pista">${esc(_tr('La barra no lleva ningún widget. Arrastra uno aquí.'))}</span></div></div>
-            <div class="pw-zona" data-zona="libres">${libres.map(chipWidget).join('')}<span class="pw-pista">${esc(_tr('Todos los widgets están en la barra.'))}</span></div>`;
+        const porDefecto=mismaLista(widgetsBarra,WIDGETS_DEFECTO);
+        const sinCambios=mismaLista(widgetsBarra,widgetsGuardados);
+        return `<div class="detail-item detail-item-row pw-cab"><div class="detail-texts"><span class="dt">${esc(_tr('Widgets'))}</span><span class="ds">${esc(_tr('Arrastra los widgets para ordenarlos en la barra, de izquierda a derecha; el último queda pegado a la esquina. Suéltalos en la caja de abajo para quitarlos y arrástralos de ahí a la barra para añadirlos. Los cambios no se aplican hasta pulsar Aplicar.'))}</span></div><div class="pw-botones"><button type="button" class="btn btn-secondary" id="pw-restablecer"${porDefecto?' disabled':''}>${esc(_tr('Restablecer'))}</button><button type="button" class="btn btn-primary" id="pw-aplicar"${sinCambios?' disabled':''}>${esc(_tr('Aplicar'))}</button></div></div>
+            <div class="esc-vista pw-vista ${oscuro?'oscuro':'claro'}"><div class="esc-panel pw-zona pw-zona-barra" data-zona="barra" style="--alto:${altosPanel[panelTam]}px">${widgetsBarra.map(w=>chipWidget(w)).join('')}<span class="pw-pista">${esc(_tr('La barra no lleva ningún widget. Arrastra uno aquí.'))}</span></div></div>
+            <div class="pw-zona" data-zona="libres">${libres.map(w=>chipWidget(w,true)).join('')}<span class="pw-pista">${esc(_tr('Todos los widgets están en la barra.'))}</span></div>`;
     };
     const ejes=`<div class="bk-temp-ejes" aria-hidden="true"><span>${esc(_tr('Pequeño'))}</span><span>${esc(_tr('Grande'))}</span></div>`;
     const escritorios=names.map((nm,i)=>`<div class="esc-escritorio"${i<n?'':' hidden'}>
@@ -964,9 +1204,14 @@ export async function home(c){
             ${hayWidgets?`<div id="pw-lista">${htmlWidgets()}</div>`
                 :renderInfoItem('Elegir los widgets de la barra necesita el escritorio actualizado','El escritorio que está corriendo no los ofrece. Actualízalo y vuelve a iniciar sesión.')}
         </div>`:''}
+        ${d.apertura_ventanas!==undefined?`${renderSection('Ventanas')}
+        <div class="theme-block">
+            <div class="ap-cab"><span class="dt">${_tr('Apertura de ventanas')}</span><span class="ds" id="esc-apertura-desc">${esc(_tr(descApertura(apertura)))}</span></div>
+            <div class="bk-seg esc-apertura-seg" data-seg-apertura role="radiogroup" aria-label="${esc(_tr('Apertura de ventanas'))}">${segApertura}</div>
+        </div>`:''}
         ${renderSection('Escritorios')}
         <div class="theme-block">
-            <div class="ap-cab esc-cab"><span class="dt">${_tr('Número de escritorios')}</span><div class="bk-seg" role="group" aria-label="${esc(_tr('Número de escritorios'))}">${seg}</div></div>
+            <div class="ap-cab esc-cab"><span class="dt">${_tr('Número de escritorios')}</span><div class="bk-seg" data-seg-desks role="group" aria-label="${esc(_tr('Número de escritorios'))}">${seg}</div></div>
             <div class="esc-escritorios">${escritorios}</div>
         </div>
         <p class="page-foot">${enVivo?'':_tr('El número de escritorios se aplica al volver a iniciar sesión.')+' '}${_tr('Los lanzadores se fijan y se retiran desde el dock o el launchpad.')}</p>
@@ -1010,16 +1255,19 @@ export async function home(c){
     // Tauri el arrastre nativo depende del gestor de ventanas y no da posición
     // fiable mientras dura.
     const lista=c.querySelector('#pw-lista');
-    const aplicarWidgets=async nueva=>{
-        const igual=nueva.length===widgetsBarra.length&&nueva.every((w,i)=>w===widgetsBarra[i]);
-        try{
-            if(!igual){await save({derecha:nueva});widgetsBarra=d.derecha=nueva;}
-        }catch(err){toast(String(err),'❌');}
+    const aplicarWidgets=nueva=>{
+        widgetsBarra=nueva;
         // Se repinta siempre: limpia el hueco y el widget oculto del arrastre.
         lista.innerHTML=htmlWidgets();
     };
-    lista?.addEventListener('click',e=>{
-        if(e.target.closest('#pw-restablecer'))aplicarWidgets(WIDGETS_DEFECTO);
+    lista?.addEventListener('click',async e=>{
+        if(e.target.closest('#pw-restablecer'))aplicarWidgets([...WIDGETS_DEFECTO]);
+        if(!e.target.closest('#pw-aplicar'))return;
+        try{
+            await save({derecha:widgetsBarra});
+            widgetsGuardados=d.derecha=[...widgetsBarra];
+        }catch(err){toast(String(err),'❌');}
+        lista.innerHTML=htmlWidgets();
     });
     if(hayWidgets)c.querySelector('.esc').addEventListener('pointerdown',e=>{
         const chip=e.target.closest('.pw-chip');if(!chip||e.button!==0)return;
@@ -1070,7 +1318,7 @@ export async function home(c){
         window.addEventListener('pointerup',soltar);
         window.addEventListener('pointercancel',soltar);
     });
-    const segEl=c.querySelector('.bk-seg:not([data-seg-panel])');
+    const segEl=c.querySelector('[data-seg-desks]');
     segEl.addEventListener('click',async e=>{
         const btn=e.target.closest('[data-desk]');if(!btn)return;
         const v=Number(btn.dataset.desk);if(v===n)return;
@@ -1081,6 +1329,21 @@ export async function home(c){
             c.querySelectorAll('.dock-desks b').forEach((b,i)=>{b.hidden=i>=v;});
             c.querySelectorAll('.esc-escritorio').forEach((r,i)=>{r.hidden=i>=v;});
         }catch(err){toast(String(err),'❌');}
+    });
+    const segAperturaEl=c.querySelector('[data-seg-apertura]');
+    segAperturaEl?.addEventListener('click',async e=>{
+        const btn=e.target.closest('[data-apertura]');if(!btn||btn.disabled)return;
+        const v=btn.dataset.apertura;if(v===apertura)return;
+        const botones=[...segAperturaEl.querySelectorAll('[data-apertura]')];
+        botones.forEach(b=>{b.disabled=true;});
+        try{
+            await save({apertura_ventanas:v});
+            apertura=d.apertura_ventanas=v;
+            botones.forEach(x=>{const on=x===btn;x.classList.toggle('active',on);x.setAttribute('aria-checked',String(on));});
+            const descEl=c.querySelector('#esc-apertura-desc');
+            if(descEl)descEl.textContent=_tr(descApertura(v));
+        }catch(err){toast(String(err),'❌');}
+        finally{botones.forEach(b=>{b.disabled=false;});}
     });
     // Nombres: el compositor los guarda separados por comas, así que se quitan.
     // La vista previa enseña el escritorio cuyo nombre se está editando.
@@ -1100,12 +1363,25 @@ export async function home(c){
     });
 }
 export async function accessibility(c){
-    await page(c,'Accesibilidad',d=>[
-        toggle('alto_contraste','Alto contraste',d.alto_contraste),
-        select('efectos','Efectos de ventanas y desenfoque',d.efectos,[['completos','Completos'],['reducidos','Reducidos']]),
-        toggle('bloqueo_animaciones','Animaciones del bloqueo',d.bloqueo_animaciones),
-        toggle('actividades_animaciones','Animaciones de actividades',d.actividades_animaciones),
-    ]);
+    await page(c,'Accesibilidad',d=>{
+        const grupos=[['',[
+            toggle('alto_contraste','Alto contraste',d.alto_contraste),
+            select('efectos','Efectos y movimiento',d.efectos,[['completos','Completos'],['reducidos','Reducidos']],'Reducidos: sin desenfoque ni animaciones, también en las apps GTK'),
+            toggle('bloqueo_animaciones','Animaciones del bloqueo',d.bloqueo_animaciones),
+            toggle('actividades_animaciones','Animaciones de actividades',d.actividades_animaciones),
+        ]]];
+        // Solo con un compositor que conoce las claves: si no, no harían nada.
+        const teclado=[];
+        if(d.teclas_especiales!==undefined)teclado.push(toggle('teclas_especiales','Teclas especiales',d.teclas_especiales,'Mayús, Ctrl y Alt se pulsan de una en una: una vez vale para la tecla siguiente, dos la bloquean'));
+        if(d.teclas_lentas!==undefined)teclado.push(select('teclas_lentas','Teclas lentas',d.teclas_lentas,[[0,'Apagadas'],[300,'0,3 s'],[500,'0,5 s'],[1000,'1 s'],[1500,'1,5 s']]));
+        if(teclado.length)grupos.push(['Teclado',teclado]);
+        if(d.agitar_cursor!==undefined){
+            grupos.push(['Puntero',[
+                toggle('agitar_cursor','Agitar el ratón para encontrar el cursor',d.agitar_cursor??true,'Agranda el cursor brevemente al agitar el ratón o el touchpad'),
+            ]]);
+        }
+        return grupos;
+    });
 }
 export async function advanced(c){
     await page(c,'Funciones avanzadas',d=>[

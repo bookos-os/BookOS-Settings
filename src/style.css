@@ -2238,6 +2238,7 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .disp-brillo{gap:16px}
 .disp-brillo-ctl{display:flex;align-items:center;gap:10px;width:min(62%,380px);color:var(--tx2)}
 .disp-brillo-ctl input{flex:1}
+.disp-letra{font-weight:600;line-height:1;width:20px;text-align:center}
 .disp-valor{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--tx2);font-variant-numeric:tabular-nums}
 @media(max-width:600px){.disp-ficha{width:64px;height:44px}.disp-escala-nombre{font-size:11px}}
 
@@ -2395,7 +2396,7 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .pw-cab-aparte{margin-top:6px}
 .pw-zona{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:54px;margin:6px 20px 8px;padding:10px;border:1.5px dashed var(--sbg);border-radius:14px;transition:border-color .12s,background .12s}
 .pw-zona.pw-sobre{border-color:var(--tx2);background:var(--sbg)}
-.pw-chip{height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--sbg);color:var(--tx);font:inherit;font-size:13px;font-weight:600;cursor:grab;touch-action:none;user-select:none;white-space:nowrap}
+.pw-chip{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--sbg);color:var(--tx);font:inherit;font-size:13px;font-weight:600;cursor:grab;touch-action:none;user-select:none;white-space:nowrap}
 .pw-chip.pw-arrastrando{display:none}
 .pw-fantasma{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;cursor:grabbing;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .pw-hueco{width:34px;height:34px;border-radius:10px;border:1.5px dashed var(--tx2);box-sizing:border-box}
@@ -2592,3 +2593,72 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .bs-hoja-aparato svg{color:var(--blue)}
 .bs-hoja-vacia{display:flex;align-items:center;gap:10px;color:var(--tx2);font-size:13px}
 @media(prefers-reduced-motion:reduce){.bs-progreso i{transition:none}}
+
+.pw-botones{display:flex;gap:8px;flex-shrink:0}
+.pw-chip svg{width:18px;height:18px;flex-shrink:0}
+.pw-chip:has(svg,.pw-txt) .pw-nom{display:none}
+.pw-zona[data-zona="libres"] .pw-chip:has(svg,.pw-txt) .pw-nom{display:inline}
+.pw-zona[data-zona="libres"] .pw-chip .pw-txt{display:none}
+.pw-zona-barra .pw-chip{gap:5px}
+.pw-zona-barra .pw-chip svg{width:14px;height:14px}
+
+/* La barra de la vista previa imita la del panel: iconos de 20 px sin pastilla,
+   texto de 14 px semibold y unos 14 px entre widgets. Solo el fondo aparece
+   al pasar el ratón, para que se vea que se agarran. */
+.pw-zona-barra{gap:6px;align-items:center}
+.pw-zona-barra .pw-chip{height:28px;padding:0 8px;gap:6px;background:none;font-size:14px;font-weight:600;border-radius:8px}
+.pw-zona-barra .pw-chip:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
+.pw-zona-barra .pw-chip svg{width:20px;height:20px}
+.pw-zona-barra .pw-hueco{width:28px;height:28px}
+.pw-rayo svg{width:12px!important;height:14px!important;color:#7dff9b}
+.pw-pila{position:relative;width:28.5px;height:15px;border-radius:4.5px;background:rgba(255,255,255,.28);overflow:hidden;display:inline-grid;place-items:center;margin-right:3px}
+.pw-pila i{position:absolute;inset:0 20% 0 0;background:#7dff9b}
+.pw-pila b{position:relative;font-size:10.5px;line-height:1;color:#0b1d10}
+/* La vista previa mide lo que la barra más un trozo de fondo, no 96 px fijos:
+   con la barra mediana sobraban más de 60 px de fondo vacío. */
+.pw-vista{height:auto;display:block;padding-bottom:28px}
+.esc-panel.pw-zona-barra{position:relative;width:100%}
+.pw-cab{gap:24px}
+.pw-cab .detail-texts{flex:1;min-width:0}
+
+/* ── Escritorio: apertura de ventanas ── */
+.esc-apertura-seg{width:100%}
+.esc-apertura-seg .bk-seg-btn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-seg-btn.active{color:var(--on-accent,#fff)}
+.bk-seg-btn:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+
+/* ── Touchpad y ratón: demo de agitar el ratón para localizar el cursor ── */
+.tp-vista[data-demo=agitar] .tp-dedo:first-child{opacity:1;animation:tp-agitar-dedo 1.8s ease-in-out infinite}
+.tp-vista[data-demo=agitar] .tp-cursor{animation:tp-agitar-cursor 1.8s ease-in-out infinite;transform-origin:15% 15%}
+.tp-vista[data-demo=agitar].sin-agitar .tp-cursor{animation:tp-agitar-cursor-sin 1.8s ease-in-out infinite}
+@keyframes tp-agitar-dedo{0%,100%{transform:translate(0,0)}20%{transform:translate(-16px,-6px)}40%{transform:translate(16px,6px)}60%{transform:translate(-14px,5px)}80%{transform:translate(14px,-5px)}}
+@keyframes tp-agitar-cursor{0%,100%{transform:translate(0,0) scale(1)}20%{transform:translate(-22px,-8px) scale(1.85)}40%{transform:translate(22px,8px) scale(2.15)}60%{transform:translate(-18px,7px) scale(2.15)}80%{transform:translate(18px,-7px) scale(1.6)}}
+@keyframes tp-agitar-cursor-sin{0%,100%{transform:translate(0,0)}20%{transform:translate(-22px,-8px)}40%{transform:translate(22px,8px)}60%{transform:translate(-18px,7px)}80%{transform:translate(18px,-7px)}}
+
+/* ── Notificaciones: concentración y aplicaciones silenciadas ── */
+.noti-modos-seg{width:100%;margin-bottom:14px}
+.noti-modos-seg .bk-seg-btn{flex:1}
+.noti-add-row{display:flex;align-items:center;gap:8px;margin-top:12px}
+.noti-input{flex:1;min-width:0;height:36px;padding:0 12px;border:1px solid var(--div);border-radius:var(--r-control);background:var(--sbg);color:var(--tx);font:inherit;font-size:13px;outline:0;transition:border-color .15s,box-shadow .15s}
+.noti-input::placeholder{color:var(--tx2)}
+.noti-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 20%,transparent)}
+.noti-add-row .btn-primary{height:36px;padding:0 16px;color:var(--on-accent,#fff);flex-shrink:0}
+.noti-chips{display:flex;flex-wrap:wrap;gap:8px}
+.noti-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:4px 6px 4px 12px;border-radius:var(--r-chip);background:var(--sbg);border:1px solid var(--div);font-size:13px;font-weight:500;color:var(--tx)}
+.noti-chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noti-chip-rm{width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tx2);font-size:16px;line-height:1;display:inline-grid;place-items:center;cursor:pointer;flex-shrink:0;transition:background .12s,color .12s}
+.noti-chip-rm:hover{background:var(--hov);color:var(--tx)}
+.noti-chip-rm:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.noti-app-list{display:flex;flex-direction:column;margin-top:14px;border-top:.5px solid var(--div)}
+.noti-app-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 2px;border-bottom:.5px solid var(--div)}
+.noti-app-row:last-child{border-bottom:0;padding-bottom:2px}
+.noti-app-name{flex:1;min-width:0;font-size:14px;font-weight:500;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noti-empty{display:block;margin-top:12px;font-size:12.5px;color:var(--tx2)}
+@media(max-width:600px){
+    .esc-apertura-seg,.noti-modos-seg{flex-wrap:wrap}
+    .esc-apertura-seg .bk-seg-btn,.noti-modos-seg .bk-seg-btn{flex:1 1 auto}
+}
+@media(prefers-contrast:more){
+    .noti-chip,.noti-input,.bk-seg{border-color:var(--tx2)}
+    .bk-seg-btn.active{outline:2px solid var(--tx);outline-offset:-2px}
+}

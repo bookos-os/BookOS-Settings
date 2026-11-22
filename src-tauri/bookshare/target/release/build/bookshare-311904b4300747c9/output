@@ -1,0 +1,6 @@
+cargo:rerun-if-changed=proto/device_to_device_messages.proto
+cargo:rerun-if-changed=proto/offline_wire_formats.proto
+cargo:rerun-if-changed=proto/securegcm.proto
+cargo:rerun-if-changed=proto/securemessage.proto
+cargo:rerun-if-changed=proto/ukey.proto
+cargo:rerun-if-changed=proto/wire_format.proto

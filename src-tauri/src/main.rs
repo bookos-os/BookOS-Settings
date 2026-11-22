@@ -51,6 +51,7 @@ async fn run(cmd: &str, args: &[&str]) -> String {
 async fn run_timeout(cmd: &str, args: &[&str], timeout_ms: u64) -> String {
     let child = Command::new(cmd)
         .args(args)
+        .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn();
@@ -226,6 +227,18 @@ async fn apply_bookos_release(password: String, state: tauri::State<'_, UpdateSt
     std::thread::spawn(move || {
         // Determine current channel to know which repo group to use.
         let channel = read_update_conf().get("CHANNEL").cloned().unwrap_or_else(|| "stable".into());
+        // Si el .repo instalado no define bookos-<canal> (hoy el servidor solo
+        // sirve [bookos]), dnf falla tras haber pedido la contraseña y con un
+        // mensaje poco claro. Se comprueba antes, sin root.
+        let repo_ids = StdCommand::new("dnf").args(["-q", "repo", "list", "--all"]).output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
+        if !repo_ids.lines().any(|l| l.split_whitespace().next() == Some(&format!("bookos-{}", channel))) {
+            if let Ok(mut s) = state_clone.lock() {
+                s.running = false; s.done = true; s.ok = false;
+                s.output = format!("El repositorio bookos-{} no está configurado en este equipo; el canal aún no se ha publicado", channel);
+            }
+            return;
+        }
         // Ensure the right repo is enabled; disable the others.
         let enable_arg = format!("--enablerepo=bookos-{}", channel);
         let disable_args: Vec<String> = ["stable","beta","dev"].iter()
@@ -272,10 +285,8 @@ async fn apply_bookos_release(password: String, state: tauri::State<'_, UpdateSt
                 // On success, stamp INSTALLED to the version we just upgraded to
                 // so the "update available" check clears (bug: it never updated).
                 if o.status.success() {
-                    let installed_ver = std::fs::read_to_string("/etc/bookos-release").ok()
-                        .or_else(|| std::env::var("HOME").ok()
-                            .and_then(|h| std::fs::read_to_string(format!("{}/.config/bookos-release-cache", h)).ok()))
-                        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("VERSION=").map(|s| s.trim().to_string())))
+                    let installed_ver = release_file_text()
+                        .lines().find_map(|l| l.strip_prefix("VERSION=").map(|s| s.trim().to_string()))
                         .unwrap_or_default();
                     if !installed_ver.is_empty() { mark_installed(&installed_ver); }
                 }
@@ -509,12 +520,22 @@ async fn refresh_bookos_release(lang: Option<String>) -> String {
     };
     let latest = match select_release(&json, &channel) {
         Some(v) => v,
-        None => return r#"{"ok":false,"error":"no release in manifest"}"#.into(),
+        None => {
+            // Sin release publicada no debe sobrevivir la de la caché (puede ser de
+            // otro canal): se conserva solo INSTALLED y el canal consultado.
+            let installed = release_file_text().lines()
+                .find_map(|l| l.strip_prefix("INSTALLED=").map(|s| s.trim().to_string())).unwrap_or_default();
+            if let Ok(home) = std::env::var("HOME") {
+                let _ = std::fs::write(format!("{}/.config/bookos-release-cache", home),
+                    format!("CHANNEL={}\nINSTALLED={}\n", channel, installed));
+            }
+            return r#"{"ok":false,"error":"no release in manifest"}"#.into();
+        }
     };
 
     let gs = |k: &str| -> String { latest.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string() };
-    let installed = std::fs::read_to_string("/etc/bookos-release").ok()
-        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("INSTALLED=").map(|s| s.trim().to_string())))
+    let installed = release_file_text()
+        .lines().find_map(|l| l.strip_prefix("INSTALLED=").map(|s| s.trim().to_string()))
         .unwrap_or_default();
 
     let new_conf = format!(
@@ -618,6 +639,17 @@ fn update_is_available(available: &str, installed: &str) -> bool {
         && cmp_versions(available, &inst) == std::cmp::Ordering::Greater
 }
 
+/// Fichero de release vigente: la caché de usuario manda sobre /etc, porque
+/// sin root `refresh_bookos_release` solo puede escribir ahí. Leer /etc en unos
+/// sitios y la caché en otros hacía que INSTALLED se sellara con la versión
+/// vieja y el aviso de actualización no se apagara nunca.
+fn release_file_text() -> String {
+    std::env::var("HOME").ok()
+        .and_then(|h| std::fs::read_to_string(format!("{}/.config/bookos-release-cache", h)).ok())
+        .or_else(|| std::fs::read_to_string("/etc/bookos-release").ok())
+        .unwrap_or_default()
+}
+
 /// Rewrite the INSTALLED= line in the bookos-release file after a successful
 /// upgrade, so the "update available" check stops firing. Tries /etc, falls
 /// back to the per-user cache that get_bookos_release also reads.
@@ -652,13 +684,7 @@ fn format_bytes(b: u64) -> String {
 #[tauri::command]
 fn get_bookos_release(lang: Option<String>) -> String {
     // Prefer user cache (refresh_bookos_release writes here when /etc not writable)
-    let home = std::env::var("HOME").unwrap_or_default();
-    let user_cache = format!("{}/.config/bookos-release-cache", home);
-    let txt = if std::path::Path::new(&user_cache).exists() {
-        std::fs::read_to_string(&user_cache).unwrap_or_default()
-    } else {
-        std::fs::read_to_string("/etc/bookos-release").unwrap_or_default()
-    };
+    let txt = release_file_text();
     let mut map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for line in txt.lines() {
         let l = line.trim();
@@ -687,7 +713,8 @@ fn get_bookos_release(lang: Option<String>) -> String {
         // Available only when the manifest version is strictly newer than what's
         // installed — not merely "a VERSION line exists" (which was always true
         // after a refresh and left the banner stuck on forever).
-        if update_is_available(&get("VERSION",""), &get("INSTALLED","")) { "true" } else { "false" }
+        if get("CHANNEL","stable") == read_update_conf().get("CHANNEL").map_or("stable", |c| c.as_str())
+            && update_is_available(&get("VERSION",""), &get("INSTALLED","")) { "true" } else { "false" }
     )
 }
 
@@ -2238,7 +2265,9 @@ fn detect_pkg_mgr() -> &'static str {
             // updates. Skip indented continuation lines and any "Last metadata…".
             u.lines()
                 .take_while(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with("Obsoleting") })
-                .filter(|l| l.starts_with(|c: char| c.is_ascii_alphanumeric()) && !l.starts_with("Last"))
+                // dnf5 antepone la cabecera "Upgrades" (una sola palabra); un paquete
+                // real trae nombre.arch, versión y repo. Medido: 11 contados vs 10 reales.
+                .filter(|l| l.starts_with(|c: char| c.is_ascii_alphanumeric()) && !l.starts_with("Last") && l.split_whitespace().count() >= 3)
                 .take(100).map(|l| {
                     let p: Vec<&str> = l.split_whitespace().collect();
                     // Token is "name.arch" — strip only the trailing arch segment
@@ -4176,6 +4205,9 @@ async fn write_dynamic_palette(seed: &str, style: &str) -> Result<String, String
     let js = palette::json(seed, st, &scheme);
     write_atomic("palette.css", &palette::css(&scheme))?;
     write_atomic("palette.json", &js)?;
+    // El escritorio repinta y emite `AppearanceChanged`: así las apps y
+    // servicios abiertos cambian de color sin esperar a recuperar el foco.
+    bookos_desktop::bookos_reload_config("paleta".into()).await;
 
     let mut cfg = load_bookos_settings();
     cfg["DynamicColorSeed"] = serde_json::Value::String(seed.to_string());
@@ -4250,6 +4282,7 @@ async fn write_dynamic_palette(seed: &str, style: &str) -> Result<String, String
         let dir = bookos_shared_dir();
         let _ = fs::remove_file(dir.join("palette.css"));
         let _ = fs::remove_file(dir.join("palette.json"));
+        bookos_desktop::bookos_reload_config("paleta".into()).await;
     }
     r#"{"ok":true}"#.into()
 }
@@ -5012,7 +5045,7 @@ fn idioma_interfaz() -> &'static str {
             "pacman"      => "checkupdates 2>/dev/null | wc -l",
             // sed '/^$/q' stops at the first blank line, dropping the trailing
             // "Obsoleting Packages" section so it isn't counted as an update.
-            "dnf5"|"dnf"  => "dnf check-update -q 2>/dev/null | sed '/^$/q' | grep -cE '^[a-zA-Z0-9]'",
+            "dnf5"|"dnf"  => "dnf check-update -q 2>/dev/null | sed '/^$/q' | grep -cE '^[a-zA-Z0-9][^ ]* +[^ ]+ +[^ ]+'",
             "apt"         => "apt list --upgradable 2>/dev/null | grep -c '/'",
             "zypper"      => "zypper -q list-updates 2>/dev/null | grep -c '^v '",
             _             => "echo 0",

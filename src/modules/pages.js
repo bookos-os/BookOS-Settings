@@ -221,8 +221,12 @@ export async function renderWifiPage(c,subscribe=true){
         if(btn){btn.disabled=true;btn.classList.add('spinning');}
         try{await tauriInvoke('wifi_rescan');await loadWifi();}catch(e){toast(String(e),'❌');}finally{if(btn){btn.disabled=false;btn.classList.remove('spinning');}}
     };
-    const loadAll=()=>{loadWifi();tauriInvoke('wifi_rescan').catch(()=>{});};
+    // El resultado de RequestScan llega unos segundos después de la llamada;
+    // leer el estado enseguida devolvía la lista de antes del escaneo.
+    const escanear=()=>tauriInvoke('wifi_rescan').catch(()=>{}).then(()=>setTimeout(loadWifi,4000));
+    const loadAll=()=>{loadWifi();escanear();};
     if(w.enabled)loadAll();else loadWifi();
+    autoScan(()=>{if(_wifiCache?.enabled)escanear();},WIFI_ESCANEO_MS);
     document.getElementById('btn-wifi-refresh')?.addEventListener('click',()=>rescanAndLoad());
 
     setupToggle('wifi-hide',a=>{
@@ -265,6 +269,13 @@ export async function renderBTPage(c,subscribe=true){
     c.innerHTML=h;
     if(_btCache)paintBT(_btCache);
     loadBT();
+    // BlueZ descarta a los 30 s (TemporaryTimeout) los dispositivos no vinculados
+    // que dejan de verse, así que el descubrimiento se renueva mientras la
+    // página está a la vista y se apaga al salir.
+    const descubrir=()=>{if(_btCache?.enabled)tauriInvoke('bluetooth_scan').then(()=>setTimeout(loadBT,3000)).catch(()=>{});};
+    descubrir();
+    autoScan(descubrir,BT_ESCANEO_MS);
+    (window._pageCleanups ||= []).push(()=>tauriInvoke('bluetooth_scan',{enabled:false}).catch(()=>{}));
     document.getElementById('btn-bt-scan')?.addEventListener('click',async()=>{
         const btn=document.getElementById('btn-bt-scan');
         if(btn){btn.disabled=true;btn.classList.add('spinning');}
@@ -287,6 +298,20 @@ export async function renderBTPage(c,subscribe=true){
 }
 
 let _wifiCache=null,_wifiSig='';
+// NetworkManager solo escanea por su cuenta si no hay conexión: medido con el
+// equipo conectado y sin RequestScan, 23 puntos de acceso a los 40 s y 1 a los
+// 60 s. Por eso las redes «desaparecían» al volver a la ventana: la lista se
+// había vaciado sola. Se reescanea mientras la página se ve y, además, se
+// recuerda cada red 90 s (≈4 escaneos fallados) para que un escaneo a medias
+// no vacíe la lista.
+const WIFI_MEMORIA_MS=90_000,WIFI_ESCANEO_MS=20_000,BT_ESCANEO_MS=25_000;
+const _wifiSeen=new Map();
+function autoScan(scan,ms){
+    const go=()=>{if(!document.hidden)scan();};
+    addInterval(go,ms);
+    document.addEventListener('visibilitychange',go);
+    (window._pageCleanups ||= []).push(()=>document.removeEventListener('visibilitychange',go));
+}
 async function loadWifi(){
     if(!document.getElementById('wl'))return;
     try{paintWifi(parseServiceResult(await tauriInvoke('get_wifi_status')));}
@@ -298,7 +323,14 @@ function paintWifi(status){
     // Los listeners del sistema llaman cada pocos segundos; repintar sin cambios
     // reiniciaba la animación de las filas.
     const hide=ocultarSinNombre('bookos_wifi_hide_unnamed');
-    const sig=JSON.stringify(status)+hide;
+    const ahora=Date.now();
+    if(!status.enabled)_wifiSeen.clear();
+    const vivas=new Set(status.networks.map(n=>n.ssid));
+    status.networks.forEach(n=>_wifiSeen.set(n.ssid,{n,t:ahora}));
+    const recordadas=[..._wifiSeen].filter(([ssid,v])=>!vivas.has(ssid)&&ahora-v.t<WIFI_MEMORIA_MS).map(([,v])=>({...v.n,active:false}));
+    for(const [ssid,v] of _wifiSeen)if(ahora-v.t>=WIFI_MEMORIA_MS)_wifiSeen.delete(ssid);
+    const redes=[...status.networks,...recordadas].sort((a,b)=>(b.active-a.active)||(b.signal-a.signal));
+    const sig=JSON.stringify(redes)+status.enabled+hide;
     _wifiCache=status;
     if(sig===_wifiSig&&!el.querySelector('.loading'))return;
     _wifiSig=sig;
@@ -306,7 +338,7 @@ function paintWifi(status){
         const toggle=document.querySelector('[data-toggle="wifi-page"]');
         if(toggle&&!toggle.dataset.pending){toggle.classList.toggle('active',status.enabled);toggle.setAttribute('aria-checked',String(status.enabled));const label=toggle.previousElementSibling;if(label)label.textContent=status.enabled?t('enabled'):t('disabled');}
         if(!status.enabled){if(cur)cur.innerHTML=renderInfoItem('Dispositivo Wi-Fi apagado','Activa Wi-Fi para buscar redes');el.innerHTML='';return;}
-        const nets=hide?status.networks.filter(n=>!sinNombreWifi(n)):status.networks;
+        const nets=hide?redes.filter(n=>!sinNombreWifi(n)):redes;
         const active=nets.find(n=>n.active);
         if(cur){
             cur.innerHTML=active
@@ -787,12 +819,14 @@ export async function renderBateria(c){
     addInterval(async()=>{
         if(!document.querySelector('.bat-time-big'))return;
         try{
-            const [bat,bprot2,savedLimit2,hw2,ipcRaw]=await Promise.all([
+            const conBajo=!!document.querySelector('[data-toggle="bajo-consumo"]');
+            const [bat,bprot2,savedLimit2,hw2,ipcRaw,cfg2]=await Promise.all([
                 tauriInvoke('get_battery_status').then(JSON.parse).catch(()=>null),
                 getSetting('BatteryProtection','false').then(v=>v==='true'),
                 getSetting('ChargeLimit','80').then(v=>Math.min(100,Math.max(50,parseInt(v)||80))),
                 tauriInvoke('check_hw_features').then(JSON.parse).catch(()=>null),
                 tauriInvoke('read_ipc_state').catch(()=>''),
+                conBajo?tauriInvoke('bookos_get_config').then(JSON.parse).catch(()=>null):Promise.resolve(null),
             ]);
             if(!bat)return;
             const pct=parseInt(bat.percentage)||0;
@@ -838,6 +872,14 @@ export async function renderBateria(c){
                         const fill=((sysLimit-50)/(100-50))*100;
                         sliderEl.style.setProperty('--fill',fill+'%');
                     }
+                }
+            }
+
+            if(typeof cfg2?.bajo_consumo==='boolean'){
+                const bt=document.querySelector('[data-toggle="bajo-consumo"]');
+                if(bt&&!bt.dataset.pending){
+                    bt.classList.toggle('active',cfg2.bajo_consumo);
+                    bt.setAttribute('aria-checked',String(cfg2.bajo_consumo));
                 }
             }
 
@@ -893,8 +935,9 @@ async function _renderBateriaContent(c){
     let bprot=false,showpct=true,showtime=true,showcolors=true;
     let savedChargeLimit=80;
     let chargingInfo={ok:false};
+    let cfg=null;
     try{
-        const [settingsBatch, batRaw, gbRaw, histRaw, chgRaw, perfRaw, accRaw] = await Promise.all([
+        const [settingsBatch, batRaw, gbRaw, histRaw, chgRaw, perfRaw, accRaw, cfgRaw] = await Promise.all([
             tauriInvoke('get_settings_batch',{keys:['BatteryProtection','ShowBatteryPercent','ChargeLimit']}).then(JSON.parse).catch(()=>({})),
             tauriInvoke('get_battery_status').then(JSON.parse).catch(()=>bat),
             ci('check_hw_features').then(JSON.parse).catch(()=>gb),
@@ -902,11 +945,11 @@ async function _renderBateriaContent(c){
             tauriInvoke('get_charging_info').then(JSON.parse).catch(()=>({ok:false})),
             tauriInvoke('get_power_profile_history').then(JSON.parse).catch(()=>[]),
             tauriInvoke('get_power_actions').then(JSON.parse).catch(()=>({})),
+            tauriInvoke('bookos_get_config').then(JSON.parse).catch(()=>null),
         ]);
-        bat=batRaw; gb=gbRaw; hist=histRaw; chargingInfo=chgRaw; perfiles=perfRaw; bajo=accRaw.bajo??20;
+        bat=batRaw; gb=gbRaw; hist=histRaw; chargingInfo=chgRaw; perfiles=perfRaw; bajo=accRaw.bajo??20; cfg=cfgRaw;
         bprot=(settingsBatch.BatteryProtection??'false')==='true';
         // La verdad es panel.conf: es lo que lee el widget del panel.
-        const cfg=await tauriInvoke('bookos_get_config').then(JSON.parse).catch(()=>null);
         showpct=cfg?.bateria_porcentaje??true;
         showtime=cfg?.bateria_tiempo??true;
         showcolors=cfg?.bateria_colores??true;
@@ -969,11 +1012,26 @@ async function _renderBateriaContent(c){
         ]);
     }
 
+    const hayBajoConsumo=cfg?.bajo_consumo!==undefined;
+    const bajoConsumo=!!cfg?.bajo_consumo;
+    const perfRows=[];
+    if(hayBajoConsumo){
+        perfRows.push(
+            renderRowItem(
+                'Modo de bajo consumo',
+                'Activa el perfil de ahorro, limita VRR a 48 Hz, reduce efectos visuales y congela fondos animados',
+                renderToggle('bajo-consumo',bajoConsumo)
+            ).replace('class="ds"','class="ds" data-custom="1"')
+        );
+    }
     if(gb.perf_supported){
         const perfil=_perfilesEnergeticos.find(p=>p.val===_normalizarPerfil(gb.performance_mode));
-        h+=renderCard([renderRowItem('Perfil energético','',`<button type="button" class="bk-select" id="bat-energy-profile" data-mode="${perfil?.val||''}" aria-haspopup="listbox"><span>${perfil?_tr(perfil.label):'—'}</span></button>`),
-            '<p class="bat-profile-error" id="bat-profile-error" role="alert" hidden></p>']);
+        perfRows.push(
+            renderRowItem('Perfil energético','',`<button type="button" class="bk-select" id="bat-energy-profile" data-mode="${perfil?.val||''}" aria-haspopup="listbox"><span>${perfil?_tr(perfil.label):'—'}</span></button>`),
+            '<p class="bat-profile-error" id="bat-profile-error" role="alert" hidden></p>'
+        );
     }
+    if(perfRows.length)h+=renderCard(perfRows);
 
     // ── Stats for the popup (opened from the 3-dot header button) ───────────
     const _statRows=(()=>{
@@ -1112,6 +1170,17 @@ async function _renderBateriaContent(c){
     h+=renderCard([`<div class="detail-item detail-item-row" style="cursor:pointer" id="go-power-adv"><div class="detail-texts"><span class="dt">${_tr('Opciones avanzadas de energía')}</span><span class="ds">${_tr('Tapa, suspensión y batería crítica')}</span></div>${chevron()}</div>`]);
     h+=`</div>`; // cierre bat-page-wrap
     c.innerHTML=h;
+    if(hayBajoConsumo){
+        setupToggle('bajo-consumo',async a=>{
+            await tauriInvoke('bookos_apply_config',{config:{bajo_consumo:a}});
+            _icInvalidate('check_hw_features');
+            toast(a?'Modo de bajo consumo activado':'Modo de bajo consumo desactivado','🔋');
+            tauriInvoke('check_hw_features',{force:true})
+                .then(JSON.parse)
+                .then(real=>{if(real?.performance_mode)_sincronizarPerfilEnergetico(real.performance_mode);})
+                .catch(()=>{});
+        });
+    }
     document.getElementById('go-power-adv')?.addEventListener('click',()=>{
         if(window.pushSubNav)window.pushSubNav(()=>renderBateria(c));
         window.clearPageIntervals?.();
@@ -4664,6 +4733,26 @@ function _bkMiniaturas(o,m,fondo){
     </div>`;
 }
 
+const textoTam=v=>`${v} %`,cursorTam=v=>`${v} px`;
+
+function _bkVrrOpciones(caps,sel,actual){
+    const minCap=Number.isInteger(caps?.vrr_min_hz)&&caps.vrr_min_hz>0?caps.vrr_min_hz:null;
+    const maxCap=Number.isInteger(caps?.vrr_max_hz)&&caps.vrr_max_hz>0?caps.vrr_max_hz:null;
+    const maxModo=Math.max(0,...(sel?.modos||[]).map(bkHz));
+    const min=minCap??48;
+    const max=maxCap??(maxModo>=48?maxModo:120);
+    const presets=[24,30,48,60,90,120,144,165,240,360];
+    const set=new Set(presets.filter(f=>f>=min&&f<=max));
+    if(minCap!=null&&minCap>=24&&minCap<=360)set.add(minCap);
+    if(maxCap!=null&&maxCap>=24&&maxCap<=360)set.add(maxCap);
+    if(Number.isFinite(actual)&&actual>=24&&actual<=360)set.add(Math.round(actual));
+    const frecuencias=[...set].sort((a,b)=>a-b);
+    return [
+        {val:'0',label:_tr('Sin límite')},
+        ...frecuencias.map(f=>({val:String(f),label:`${f} Hz`})),
+    ];
+}
+
 export async function renderPantallasBookOS(c,vista='inicio'){
     const title=vista==='avanzado'?_tr('Avanzado'):_tr('Pantallas');
     c.innerHTML=renderHeader(title)+renderSkeleton(2);
@@ -4709,10 +4798,13 @@ export async function renderPantallasBookOS(c,vista='inicio'){
     const activas=outs.filter(o=>o.activa).length;
     const m=bkModoActual(sel);
     const hz=bkHz(m);
+    const vrrMax=typeof cfg?.vrr_refresco_max==='number'?Math.round(cfg.vrr_refresco_max):0;
+    const mostrarVrrLimite=caps?.vrr_frame_limit===true&&!!(sel.vrr||sel.vrr_capaz)&&cfg!=null;
+    const hzTope=sel.vrr&&caps?.vrr_frame_limit===true&&vrrMax>0?Math.min(hz||vrrMax,vrrMax):hz;
     // La frecuencia variable va dentro de la frecuencia y no en un interruptor
     // aparte: es otra forma de elegir el refresco (como ProMotion en macOS), y
     // con el interruptor suelto se podía leer «120 Hz» con el panel bajando a 48.
-    const hzTexto=sel.vrr?`${_tr('Variable')} · ${_tr('hasta')} ${hz} Hz`:`${hz} Hz`;
+    const hzTexto=sel.vrr?`${_tr('Variable')} · ${_tr('hasta')} ${hzTope} Hz`:`${hz} Hz`;
     const aviso=sel.activa?bkAvisoFluidez(sel.escala,hz):'';
 
     let h=renderHeader(title);
@@ -4740,6 +4832,20 @@ export async function renderPantallasBookOS(c,vista='inicio'){
                 filas.push(renderRowItem(_tr('Teclado en pantalla'),_tr('Al tocar un campo de texto'),renderToggle('bk-teclado-pantalla',cfg.teclado_pantalla)));
             h+=renderCard(filas);
         }
+        // Lo que ayuda a ver la pantalla. No es de una pantalla en concreto:
+        // son del escritorio, pero aquí es donde se mira «cuánto se ve».
+        // Cada fila solo sale si el compositor conoce su clave.
+        const vision=[];
+        const deslizador=(id,titulo,valor,min,max,paso,texto,ini,fin)=>`<div class="detail-item detail-item-row disp-brillo">
+            <div class="detail-texts"><span class="dt">${_tr(titulo)}</span><span class="ds" id="${id}-v">${texto(valor)}</span></div>
+            <div class="disp-brillo-ctl">${ini}<input type="range" class="filled" id="${id}" min="${min}" max="${max}" step="${paso}" value="${valor}" style="--fill:${(valor-min)/(max-min)*100}%" aria-label="${esc(_tr(titulo))}">${fin}</div>
+        </div>`;
+        const letra=px=>`<span class="disp-letra" style="font-size:${px}px" aria-hidden="true">A</span>`;
+        const flecha=px=>`<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="currentColor" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6z"/></svg>`;
+        if(cfg?.texto_tamano!==undefined)vision.push(deslizador('bk-texto-tam','Tamaño del texto',cfg.texto_tamano,100,200,10,textoTam,letra(12),letra(20)));
+        if(cfg?.cursor!==undefined)vision.push(deslizador('bk-cursor-tam','Tamaño del cursor',cfg.cursor,16,64,2,cursorTam,flecha(12),flecha(22)));
+        if(cfg?.alto_contraste!==undefined)vision.push(renderRowItem(_tr('Alto contraste'),_tr('Más diferencia entre el texto y el fondo, y bordes marcados'),renderToggle('bk-alto-contraste',cfg.alto_contraste)));
+        if(vision.length)h+=renderSection(_tr('Visión'))+renderCard(vision);
         if(outs.length>1){
             const filas=[renderRowItem(_tr('Usar esta pantalla'),'',renderToggle('bk-en',sel.activa))];
             if(sel.activa&&!sel.principal)filas.push(`<div class="detail-item nav-row" role="button" tabindex="0" id="bk-primary"><span class="dt" style="color:var(--blue)">${_tr('Usar como principal')}</span></div>`);
@@ -4774,6 +4880,13 @@ export async function renderPantallasBookOS(c,vista='inicio'){
                     `<span class="disp-valor">${bkRes(m).replace('x','×')}</span>`),
             renderNavRow(_tr('Frecuencia de actualización'),'',valor('bk-hz',hzTexto)),
         ];
+        if(mostrarVrrLimite){
+            const vrrLabel=vrrMax>0?`${vrrMax} Hz`:_tr('Sin límite');
+            const vrrSub=sel.vrr
+                ?_tr('Limita la frecuencia máxima en modo variable')
+                :_tr('Se aplica al activar la frecuencia variable');
+            filas.push(renderNavRow(_tr('Límite de refresco'),vrrSub,valor('bk-vrr-max',vrrLabel)));
+        }
         if(caps.rotation)filas.push(renderNavRow(_tr('Rotación'),'',valor('bk-rot',_tr(_bkRotLabel(sel.transformacion)))));
         if(sel!==principal)filas.push(renderNavRow(_tr('Posición'),'',valor('bk-pos',_bkPosLabel(sel,principal))));
         h+=renderSection(sel.nombre||sel.conector)+renderCard(filas);
@@ -4802,6 +4915,19 @@ export async function renderPantallasBookOS(c,vista='inicio'){
     });
     setupToggle('bk-tactil',async a=>{
         try{await tauriInvoke('bookos_apply_config',{config:{pantalla_tactil:a}});}
+        catch(e){toast(String(e),'❌');rerender();}
+    });
+    // El texto solo cambia en las aplicaciones (no en el panel): se avisa al
+    // soltar y no a cada paso, para no mandar una orden por cada décima.
+    const ajuste=clave=>async v=>{
+        try{await tauriInvoke('bookos_apply_config',{config:{[clave]:Number(v)}});}
+        catch(e){toast(String(e),'❌');rerender();}
+    };
+    const vivo=(id,texto)=>v=>{const o=document.getElementById(id+'-v');if(o)o.textContent=texto(v);};
+    setupSlider('bk-texto-tam',ajuste('texto_tamano'),false,vivo('bk-texto-tam',textoTam));
+    setupSlider('bk-cursor-tam',ajuste('cursor'),false,vivo('bk-cursor-tam',cursorTam));
+    setupToggle('bk-alto-contraste',async a=>{
+        try{await tauriInvoke('bookos_apply_config',{config:{alto_contraste:a}});}
         catch(e){toast(String(e),'❌');rerender();}
     });
     setupToggle('bk-teclado-pantalla',async a=>{
@@ -4871,6 +4997,23 @@ export async function renderPantallasBookOS(c,vista='inicio'){
                 const vrr=v==='vrr';
                 const x=vrr?tope:mismos.find(y=>String(y.refresco_mhz)===v);
                 await aplicar(sel.id,{ancho:x.ancho,alto:x.alto,refresco_mhz:x.refresco_mhz,vrr},true);
+            },
+        });
+    });
+    document.getElementById('bk-vrr-max')?.addEventListener('click',e=>{
+        popoverSelect(e.currentTarget,{
+            title:_tr('Límite de refresco'),
+            options:_bkVrrOpciones(caps,sel,vrrMax),
+            current:String(vrrMax),
+            onSelect:async v=>{
+                const nuevo=Number(v);
+                if(nuevo===vrrMax)return;
+                bkToast('pendiente',_tr('Aplicando')+'…');
+                try{
+                    await tauriInvoke('bookos_apply_config',{config:{vrr_refresco_max:nuevo}});
+                    bkToast('aplicado',_tr('Aplicado'));
+                    rerender();
+                }catch(err){bkToast('error',String(err)||_tr('Error al aplicar'));}
             },
         });
     });
