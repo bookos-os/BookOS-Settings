@@ -8,7 +8,9 @@
 //! D-Bus comprueba la firma, así que un desajuste falla al llamar y no en
 //! silencio.
 
+use futures::StreamExt;
 use serde::{Deserialize, Serialize};
+use tauri::Emitter;
 use zbus::zvariant::Type;
 
 const SERVICIO: &str = "org.bookos.Desktop";
@@ -389,4 +391,96 @@ pub async fn dnd(value:Option<bool>)->Result<bool,String> {
         Some(v)=>p.call("SetDoNotDisturb",&(v,)).await,
         None=>p.call("GetDoNotDisturb",&()).await,
     }.map_err(|e|e.to_string())
+}
+
+#[tauri::command]
+pub async fn bookos_get_appearance() -> Result<String, String> {
+    let conn = zbus::Connection::session()
+        .await
+        .map_err(|e| e.to_string())?;
+    proxy(&conn)
+        .await?
+        .call("GetAppearance", &())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn bookos_lock() -> Result<bool, String> {
+    let conn = zbus::Connection::session()
+        .await
+        .map_err(|e| e.to_string())?;
+    proxy(&conn)
+        .await?
+        .call("Lock", &())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn bookos_suspend() -> Result<bool, String> {
+    let conn = zbus::Connection::session()
+        .await
+        .map_err(|e| e.to_string())?;
+    proxy(&conn)
+        .await?
+        .call("Suspend", &())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Escucha `OutputsChanged` y `AppearanceChanged` de `org.bookos.Desktop` y
+/// las reenvía a la interfaz para que las páginas abiertas se actualicen en vivo.
+pub fn start(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let _ = listen_signals(&app).await;
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        }
+    });
+}
+
+async fn listen_signals(app: &tauri::AppHandle) -> Result<(), String> {
+    let conn = zbus::Connection::session()
+        .await
+        .map_err(|e| e.to_string())?;
+    let dbus = zbus::fdo::DBusProxy::new(&conn)
+        .await
+        .map_err(|e| e.to_string())?;
+    let nombre = SERVICIO.try_into().map_err(|e: zbus::names::Error| e.to_string())?;
+    if !dbus.name_has_owner(nombre).await.unwrap_or(false) {
+        return Err("org.bookos.Desktop no disponible".into());
+    }
+    let p = proxy(&conn).await?;
+    let mut outputs = p
+        .receive_signal("OutputsChanged")
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut appearance = p
+        .receive_signal("AppearanceChanged")
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut owners = p
+        .receive_owner_changed()
+        .await
+        .map_err(|e| e.to_string())?;
+    loop {
+        tokio::select! {
+            msg = outputs.next() => {
+                if msg.is_none() {
+                    return Err("OutputsChanged cerrado".into());
+                }
+                let _ = app.emit("bookos-outputs-changed", ());
+            }
+            msg = appearance.next() => {
+                let Some(msg) = msg else {
+                    return Err("AppearanceChanged cerrado".into());
+                };
+                if let Ok(json) = msg.body().deserialize::<String>() {
+                    let _ = app.emit("bookos-appearance-changed", json);
+                }
+            }
+            _ = owners.next() => return Err("org.bookos.Desktop reiniciado".into()),
+        }
+    }
 }

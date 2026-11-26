@@ -5794,6 +5794,7 @@ fn main() {
         })
         .setup(move |app| {
             system_client::start(Some(app.handle().clone()));
+            bookos_desktop::start(app.handle().clone());
             use tauri::Manager;
             lanzar_servicio();
             if let Some(window) = app.get_webview_window("main") {
@@ -5879,6 +5880,7 @@ fn main() {
             bookos_desktop::bookos_get_outputs,bookos_desktop::bookos_apply_output_config,
             bookos_desktop::bookos_get_screensaver_preview,bookos_desktop::bookos_preview_screensaver,
             bookos_desktop::bookos_reload_config,
+            bookos_desktop::bookos_get_appearance,bookos_desktop::bookos_lock,bookos_desktop::bookos_suspend,
             system_extras::list_keymaps_pretty,
             system_extras::set_avatar_data,
             get_user_info,set_display_name,get_system_info,get_default_hostname,get_bookos_release,refresh_bookos_release,get_update_channel,set_update_channel,apply_bookos_release,list_bookos_snapshots,get_snapshot_support,recuperacion_activar,recuperacion_borrar,recuperacion_restaurar,reiniciar_equipo,create_snapshot,get_bookos_repo_status,set_bookos_repo,

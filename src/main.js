@@ -124,6 +124,21 @@ document.addEventListener('DOMContentLoaded',async()=>{
     window.refrescarTema();
     window.addEventListener('focus',window.refrescarTema);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.refrescarTema();});
+    window.addEventListener('bookos-appearance-changed',e=>{
+        try{
+            const ap=typeof e.detail==='string'?JSON.parse(e.detail):e.detail;
+            if(ap&&typeof ap.tema==='string'){
+                const isDark=ap.tema==='oscuro';
+                _applyTheme(isDark);
+                localStorage.setItem('__theme_dark__',isDark?'1':'0');
+            }else{
+                window.refrescarTema();
+            }
+        }catch{
+            window.refrescarTema();
+        }
+        syncPalette();
+    });
     // Expuesta para que Cuentas repinte el sidebar tras cambiar foto o nombre;
     // antes solo se leía al arrancar y la tarjeta se quedaba con el dato viejo.
     window.refrescarUsuario=()=>tauriInvoke('get_user_info').then(j=>{try{const ui=JSON.parse(j);if(JSON.stringify(ui)!==JSON.stringify(userInfo)){userInfo=ui;if(sb)sb.innerHTML=renderHome(ui);window.updateHomeBudsRow?.();}localStorage.setItem('__user_info__',j);}catch(e){}}).catch(()=>{});
@@ -847,6 +862,12 @@ document.addEventListener('DOMContentLoaded',async()=>{
         });
     }
 
+    // Botones laterales del ratón (3 = atrás, 4 = adelante), como en un navegador.
+    document.addEventListener('mouseup',e=>{
+        if(e.button===3){e.preventDefault();goBackExt();}
+        else if(e.button===4){e.preventDefault();goForward();}
+    });
+
     // ── Keyboard shortcuts ──
     document.addEventListener('keydown',e=>{
         // El buscador vive en la barra lateral: si está plegada, desplegarla
@@ -859,6 +880,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
             if(document.querySelector('.bk-overlay,#bk-popover,dialog[open]')||e.target?.matches?.('input,textarea'))return;
             goBackExt();
         }
+        // El gesto de borde de la pantalla táctil (bookos-extras) llega como
+        // XF86Back/XF86Forward. WebKitGTK los da como BrowserBack/Forward;
+        // keyCode 166/167 por si alguna versión no rellena `key`.
+        if(e.key==='BrowserBack'||e.keyCode===166){e.preventDefault();goBackExt();}
+        if(e.key==='BrowserForward'||e.keyCode===167){e.preventDefault();goForward();}
         if(e.key==='ArrowDown'||e.key==='ArrowUp'){
             const items=[...sb.querySelectorAll('.item:not(.hidden)[tabindex]')];
             const cur=document.activeElement;const idx=items.indexOf(cur);

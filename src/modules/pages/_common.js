@@ -1899,6 +1899,8 @@ const _UI_TR_EN = {
     'Elegir los widgets de la barra necesita el escritorio actualizado':'Choosing the bar widgets needs the updated desktop',
     'El escritorio que está corriendo no los ofrece. Actualízalo y vuelve a iniciar sesión.':'The desktop that is running does not offer them. Update it and log in again.',
     'Los puntos del escritorio activo':'Dots for the active desktop',
+    'Indicadores de micrófono, cámara y pantalla':'Microphone, camera, and screen indicators',
+    'Cambio rápido de cuenta':'Fast account switching',
     'Carga y tiempo restante':'Charge and time remaining',
     'Batería (trazo simple)':'Battery (simple style)',
     'La misma, con el icono de los demás widgets':'The same one, drawn like the other widgets',

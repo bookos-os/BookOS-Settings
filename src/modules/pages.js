@@ -4753,9 +4753,16 @@ function _bkVrrOpciones(caps,sel,actual){
     ];
 }
 
+let _bkOutputsAbort=null;
 export async function renderPantallasBookOS(c,vista='inicio'){
     const title=vista==='avanzado'?_tr('Avanzado'):_tr('Pantallas');
     c.innerHTML=renderHeader(title)+renderSkeleton(2);
+    _bkOutputsAbort?.abort();
+    _bkOutputsAbort=new AbortController();
+    window.addEventListener('bookos-outputs-changed',()=>{
+        if(c.isConnected&&c.querySelector('.disp-portada,#bk-res'))renderPantallasBookOS(c,vista);
+        else _bkOutputsAbort?.abort();
+    },{signal:_bkOutputsAbort.signal});
 
     // El brillo va dentro de este render y no añadido después desde
     // renderPantalla: aquello lo anteponía al título (prepend sobre `c`), lo
@@ -4855,7 +4862,9 @@ export async function renderPantallasBookOS(c,vista='inicio'){
         if(cfg?.luz_nocturna!==undefined){
             const estado=cfg.luz_nocturna==='programada'?`${_tr('Programada')} · ${cfg.luz_nocturna_desde}–${cfg.luz_nocturna_hasta}`
                 :cfg.luz_nocturna==='si'?_tr('Encendida'):_tr('Apagada');
-            filas.push(renderNavRow(_tr('Luz nocturna'),'',{id:'bk-nocturna',right:`<span class="disp-valor">${esc(estado)}${chevron()}</span>`}));
+            const sub=cfg.luz_nocturna==='programada'&&typeof cfg.luz_nocturna_activa==='boolean'
+                ?(cfg.luz_nocturna_activa?_tr('Activa ahora'):_tr('Inactiva ahora')):'';
+            filas.push(renderNavRow(_tr('Luz nocturna'),sub,{id:'bk-nocturna',right:`<span class="disp-valor">${esc(estado)}${chevron()}</span>`}));
         }
         if(cfg?.salvapantallas_estilo!==undefined||cfg?.salvapantallas_inactividad!==undefined||!cfg){
             const estilo=(cfg?.salvapantallas_estilo==='rebote')?_tr('DVD'):_tr('Ondas');

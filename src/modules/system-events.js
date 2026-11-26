@@ -37,4 +37,10 @@ export async function startSystemEvents(){
         invalidateSystemCache();window.dispatchEvent(new CustomEvent('bookos-system-changed',{detail:{error:payload}}));
     });
     await listen('bookos-pairing',({payload})=>{pairing(payload).catch(console.error);});
+    await listen('bookos-outputs-changed',()=>{
+        window.dispatchEvent(new CustomEvent('bookos-outputs-changed'));
+    });
+    await listen('bookos-appearance-changed',({payload})=>{
+        window.dispatchEvent(new CustomEvent('bookos-appearance-changed',{detail:payload}));
+    });
 }

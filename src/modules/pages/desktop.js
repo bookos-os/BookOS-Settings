@@ -15,12 +15,14 @@ async function save(value,restart=false){
 // son los de `widgets_disponibles` de GetConfig) y cómo se llaman aquí.
 const WIDGETS_BARRA={
     escritorios:['Escritorios','Los puntos del escritorio activo'],
+    privacidad:['Privacidad','Indicadores de micrófono, cámara y pantalla'],
     bateria:['Batería','Carga y tiempo restante'],
     'bateria-simple':['Batería (trazo simple)','La misma, con el icono de los demás widgets'],
     bluetooth:['Bluetooth',''],
     red:['Red',''],
     volumen:['Volumen',''],
     brillo:['Brillo',''],
+    usuarios:['Usuarios','Cambio rápido de cuenta'],
     notificaciones:['Notificaciones','La campana'],
     control:['Centro de control',''],
     reloj:['Reloj','Fecha y hora'],
@@ -35,12 +37,14 @@ const WIDGETS_BARRA={
 // dibuja el panel por código, esta es una aproximación.
 const ICONO_WIDGET={
     escritorios:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3.5"/><path d="M8 21h8M12 17v4"/></svg><span class="pw-txt">1</span>`,
+    privacidad:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.6" fill="#FF9F0A"/><circle cx="12" cy="12" r="2.6" fill="#30D158"/><circle cx="19" cy="12" r="2.6" fill="#BF5AF2"/></svg>`,
     bateria:`<span class="pw-rayo"><svg viewBox="2 1 12 14" fill="currentColor"><path fill-rule="evenodd" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z" clip-rule="evenodd"/></svg></span><span class="pw-pila"><i></i><b>80</b></span>`,
     'bateria-simple':`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5402" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(0.9739) translate(-12.0000 -12.8000)"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10.5h.375c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125H21M4.5 10.5h6.75V15H4.5v-4.5ZM3.75 18h15A2.25 2.25 0 0 0 21 15.75v-6a2.25 2.25 0 0 0-2.25-2.25h-15A2.25 2.25 0 0 0 1.5 9.75v6A2.25 2.25 0 0 0 3.75 18Z"/></g></svg>`,
     bluetooth:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6970" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(0.8839) translate(-12.0000 -12.0000)"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></g></svg>`,
     red:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5000" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(1.0000) translate(-12.0000 -12.5000)"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></g></svg>`,
     volumen:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(1.0206) translate(-11.7500 -12.0000)"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M15.4 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M18.9 5.4a9.2 9.2 0 0 1 0 13.2"/></g></svg>`,
     brillo:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/></svg>`,
+    usuarios:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>`,
     notificaciones:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>`,
     control:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.2727" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(1.1786) translate(-12.0000 -12.0000)"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></g></svg>`,
     // d/M/yy H:mm sin ceros delante, el formato de reloj.rs.
@@ -324,7 +328,8 @@ function tonalidad(value){
 export async function nightLight(c,{disponible=true}={}){
     await page(c,'Luz nocturna',d=>[
         ['',[
-            select('luz_nocturna','Luz nocturna',d.luz_nocturna,[['no','Apagada'],['si','Encendida'],['programada','Programada']]),
+            select('luz_nocturna','Luz nocturna',d.luz_nocturna,[['no','Apagada'],['si','Encendida'],['programada','Programada']],
+                d.luz_nocturna==='programada'&&typeof d.luz_nocturna_activa==='boolean'?(d.luz_nocturna_activa?'Activa ahora':'Inactiva ahora'):''),
             tonalidad(d.luz_nocturna_temperatura),
         ]],
         ['Horario',[
@@ -568,7 +573,9 @@ export async function lockscreen(c){
             <button type="button" class="btn btn-secondary" id="lk-personalizar">${_tr('Personalizar')}</button></div>`
         +renderCard([
             toggle('bloqueo_huella','Desbloquear con huella',d.bloqueo_huella,'Requiere un lector compatible y una huella registrada. La contraseña sigue disponible.'),
+            ...(d.atenuacion_inactividad!==undefined?[duration('atenuacion_inactividad','Atenuar pantalla tras inactividad',d.atenuacion_inactividad,[0,60,120,300,600,900,1800,3600])]:[]),
             duration('bloqueo_inactividad','Bloquear tras inactividad',d.bloqueo_inactividad,[0,60,120,300,600,900,1800,3600]),
+            ...(d.apagado_inactividad!==undefined?[duration('apagado_inactividad','Apagar pantalla tras inactividad',d.apagado_inactividad,[0,60,120,300,600,900,1800,3600])]:[]),
             duration('suspension_inactividad','Suspender tras el bloqueo',d.suspension_inactividad,[0,60,300,600,1800,3600]),
         ])
         +renderCard([toggle('bloqueo_animaciones','Animaciones',d.bloqueo_animaciones,'Al bloquear y al desbloquear')]);
@@ -814,6 +821,9 @@ export async function keyboard(c){
             `<div class="detail-item"><input type="text" class="tec-prueba" placeholder="${esc(_tr('Mantén una tecla aquí para probar'))}" aria-label="${esc(_tr('Prueba de repetición'))}"></div>`,
         ]],
         ['Entrada de texto',[select('teclado','Distribución',d.teclado||sistema,layouts.map(x=>[x.id,x.name]))]],
+        ...(d.brillo_automatico_teclado!==undefined?[['Retroiluminación',[
+            toggle('brillo_automatico_teclado','Ajustar el brillo del teclado automáticamente',d.brillo_automatico_teclado,'Usa el sensor de luz ambiental para regular la retroiluminación del teclado'),
+        ]]]:[]),
         // Lo que mueve cada pulsación de las teclas de volumen y brillo y
         // cada repetición al mantenerlas (unas diez por segundo). Lo lee el
         // compositor de panel.conf.
@@ -1150,7 +1160,7 @@ export async function home(c){
     // El compositor no publica su orden de fábrica, solo el catálogo; este es el
     // de `Config::default` en bookos-shell/src/config.rs y hay que mantenerlos
     // a la par.
-    const WIDGETS_DEFECTO=['escritorios','bateria','bluetooth','red','volumen','brillo','notificaciones','control','reloj'];
+    const WIDGETS_DEFECTO=['escritorios','privacidad','bateria','bluetooth','red','volumen','brillo','usuarios','notificaciones','control','reloj'];
     // widgetsBarra es el borrador; solo `Aplicar` lo guarda. widgetsGuardados
     // es lo que el compositor tiene ahora.
     let widgetsGuardados=Array.isArray(d.derecha)?[...d.derecha]:[];
@@ -1384,14 +1394,23 @@ export async function accessibility(c){
     });
 }
 export async function advanced(c){
-    await page(c,'Funciones avanzadas',d=>[
-        toggle('actividades','Actividades dinámicas',d.actividades),
-        toggle('temporizador_siempre_visible','Temporizador siempre visible',d.temporizador_siempre_visible),
-        toggle('actividades_animaciones','Animaciones',d.actividades_animaciones),
-    ]);
+    await page(c,'Funciones avanzadas',d=>{
+        const captura=[];
+        if(d.captura_cursor!==undefined)captura.push(toggle('captura_cursor','Incluir el cursor en las capturas',d.captura_cursor,'Muestra el puntero al hacer una captura de pantalla'));
+        if(d.captura_retardo!==undefined)captura.push(select('captura_retardo','Retardo antes de capturar',d.captura_retardo??0,[[0,'Sin retardo'],[3,'3 s'],[5,'5 s'],[10,'10 s']]));
+        return [
+            ['',[
+                toggle('actividades','Actividades dinámicas',d.actividades),
+                toggle('temporizador_siempre_visible','Temporizador siempre visible',d.temporizador_siempre_visible),
+                toggle('actividades_animaciones','Animaciones',d.actividades_animaciones),
+            ]],
+            ...(captura.length?[['Capturas de pantalla',captura]]:[]),
+        ];
+    });
     // renderCard produce .detail-card: buscar «.card» no encontraba nada y esta
     // sección no llegaba a mostrarse nunca.
-    const card=c.querySelector('.detail-card'); if(!card)return;
+    const cardsList=c.querySelectorAll('.detail-card');
+    const card=cardsList[cardsList.length-1]; if(!card)return;
     card.insertAdjacentHTML('afterend',renderSection('Energía y firmware')+renderCard([renderInfoItem('Comprobando capacidades…')]));
     const list=card.nextElementSibling.nextElementSibling;
     try{
@@ -1566,7 +1585,9 @@ export async function sound(c,vista){
             if(apps.length)h+=renderSection('Aplicaciones')+renderCard(apps.map(app=>
                 control(`app:${app.index}`,esc(app.name||'Aplicación'),app.volume,null,iconoAudio('altavoz'),iconoAudio('altavoz','ondas'))));
             if(out&&escritorio)h+=renderSection('Efectos de sonido')+renderCard([
-                toggle('audio-feedback','Sonido al cambiar el volumen',escritorio.sonido_volumen!==false,'Con las teclas de volumen')]);
+                toggle('audio-feedback','Sonido al cambiar el volumen',escritorio.sonido_volumen!==false,'Con las teclas de volumen'),
+                ...(escritorio.sonidos_interfaz!==undefined?[toggle('audio-ui-sounds','Sonidos del sistema',escritorio.sonidos_interfaz!==false,'Al bloquear, desbloquear, hacer capturas e iniciar sesión')]:[]),
+            ]);
             if(avanzado.length)h+=renderCard([renderNavRow('Avanzado','Balance y perfil de la tarjeta',{id:'audio-avanzado'})]);
         }
         h+='</div>';
@@ -1627,6 +1648,7 @@ export async function sound(c,vista){
         });
         // setupToggle ya revierte el interruptor y avisa si esto lanza.
         setupToggle('audio-feedback',active=>tauriInvoke('bookos_apply_config',{config:{sonido_volumen:active}}));
+        setupToggle('audio-ui-sounds',active=>tauriInvoke('bookos_apply_config',{config:{sonidos_interfaz:active}}));
     }catch(e){soundHtml.delete(c);c.innerHTML=renderHeader(titulo)+renderServiceError(e,'audio');}
 }
 export async function security(c){

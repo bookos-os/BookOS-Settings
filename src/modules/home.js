@@ -71,6 +71,7 @@ export const subSearchIndex=[
 {parent:'conexiones',title:'VPN',keywords:['vpn','virtual','tunel']},
 // Bloqueo
 {parent:'bloqueo',title:'Personalizar',keywords:['reloj','avatar','tamaño','posicion','altura','musica','personalizar','fuente','grosor','letra']},
+{parent:'bloqueo',title:'Atenuar y apagar pantalla tras inactividad',keywords:['atenuar','apagar','pantalla','inactividad','reposo','dim','timeout']},
 // Notificaciones
 {parent:'notificaciones',title:'No molestar (DND)',keywords:['dnd','molestar','silencio']},
 {parent:'notificaciones',title:'Modos de concentración',keywords:['concentracion','focus','trabajo','estudio','juego','pantalla completa']},
@@ -111,6 +112,11 @@ export const subSearchIndex=[
 {parent:'actualizacion',title:'Actualizaciones del sistema',keywords:['actualizacion','update','paru','pacman']},
 {parent:'actualizacion',title:'Flatpak',keywords:['flatpak','app']},
 // Avanzadas
+{parent:'avanzadas',title:'Capturas de pantalla',keywords:['captura','screenshot','cursor','retardo','temporizador','delay']},
+// Teclado
+{parent:'teclado',title:'Brillo automático del teclado',keywords:['teclado','brillo','retroiluminacion','backlight','automatico','sensor']},
+// Sonido — sistema
+{parent:'sonido',title:'Sonidos del sistema',keywords:['sonidos','sistema','interfaz','bloqueo','captura','ui']},
 // Accesibilidad
 // Aplicaciones
 {parent:'aplicaciones',title:'Navegador predeterminado',keywords:['navegador','browser','firefox','chromium']},
