@@ -53,3 +53,36 @@ test('opening the page does not scan or render previews; picker loads once in ba
     assert.equal((cards.html.match(/data-path=/g)||[]).length,60);
     assert.equal(more.hidden,true);
 });
+
+test('los clics rápidos conservan la última elección de fondo',async()=>{
+    const inicio=source.indexOf('    let aplicando=false',start);
+    const fin=source.indexOf("    c.querySelectorAll('[data-wp-add]')",inicio);
+    const llamadas=[];
+    const pendientes=[];
+    const context=vm.createContext({
+        queueMicrotask,
+        parseServiceResult:JSON.parse,
+        tauriInvoke:async(command,{path})=>{
+            assert.equal(command,'set_wallpaper');
+            llamadas.push(path);
+            return new Promise(resolve=>pendientes.push(()=>resolve('{"encaje":"rellenar"}')));
+        },
+        encaje:'rellenar',_dynSeedsCache:null,wallpapers:[],
+        grid:{querySelectorAll:()=>[]},
+        c:{querySelector:()=>({textContent:'',dispatchEvent(){}})},
+        document:{getElementById:()=>null},CustomEvent:class{},
+        nombreFondo:path=>path,tipo:()=>'',_tr:s=>s,
+        updatePreview(){},textoEncaje(){},mostrarEncaje(){},pintarEncaje(){},toast(){},
+    });
+    vm.runInContext(source.slice(inicio,fin)+' globalThis.aplicarFondo=aplicar;',context);
+    const tarjeta=path=>({dataset:{path},isConnected:true,classList:{contains:()=>false},querySelector:()=>null});
+    const primera=context.aplicarFondo(tarjeta('/blue.svg'));
+    await context.aplicarFondo(tarjeta('/ember.svg'));
+    await context.aplicarFondo(tarjeta('/pine.svg'));
+    assert.deepEqual(llamadas,['/blue.svg']);
+    pendientes.shift()();
+    await primera;
+    assert.deepEqual(llamadas,['/blue.svg','/pine.svg']);
+    pendientes.shift()();
+    await new Promise(resolve=>setImmediate(resolve));
+});

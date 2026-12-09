@@ -420,6 +420,112 @@ test('Escritorio: apertura_ventanas y número de escritorios independientes, con
     assert.ok(toasts.some(t=>/valor inválido/.test(t.raw)));
 });
 
+test('Apariencia aplica el material del sistema a la vista previa al confirmarlo',async()=>{
+    let material='opaco';
+    let confirmar;
+    let rechazar=false;
+    const {ctx,root,toasts}=createHarness(async(cmd,args)=>{
+        if(cmd==='bookos_get_config')return JSON.stringify({
+            escritorios:1,dock_tamano:50,panel_tamano:'mediano',tema:'claro',tema_efectivo:'claro',
+            efectos:'completos',superficies:material,derecha:['reloj'],widgets_disponibles:['reloj'],
+        });
+        if(cmd==='get_current_wallpaper')return JSON.stringify({path:''});
+        if(cmd==='resolver_iconos')return '[]';
+        if(cmd==='bookos_apply_config'){
+            if(args.config.tema){
+                assert.deepEqual(Object.keys(args.config),['tema']);
+                assert.equal(args.config.tema,'oscuro');
+                return '{}';
+            }
+            assert.deepEqual(Object.keys(args.config),['superficies']);
+            if(rechazar)throw new Error('no se pudo guardar el material');
+            await new Promise(resolver=>{confirmar=resolver;});
+            material=args.config.superficies;
+        }
+        return '{}';
+    });
+    await ctx.desktop.appearance(root);
+    const cristal=root.querySelector('[data-material="cristal"]');
+    const opaco=root.querySelector('[data-material="opaco"]');
+    const vistas=root.querySelectorAll('[data-vista-material]');
+    assert.equal(vistas.length,1);
+    assert.ok(root.textContent.includes('La sesión de BookOS debe actualizarse'));
+    assert.equal(opaco.getAttribute('aria-pressed'),'true');
+    assert.ok(vistas.every(v=>v.classList.contains('solido')));
+
+    const guardado=cristal.click();
+    await Promise.resolve();
+    assert.ok(opaco.disabled&&cristal.disabled);
+    assert.ok(vistas.every(v=>v.classList.contains('solido')));
+    confirmar();
+    await guardado;
+    assert.equal(material,'cristal');
+    assert.ok(root.querySelector('#ap-cristal-transparencia').disabled);
+    assert.equal(cristal.getAttribute('aria-pressed'),'true');
+    assert.ok(vistas.every(v=>v.classList.contains('cristal')));
+
+    await root.querySelector('[data-tema="oscuro"]').click();
+    assert.ok(vistas[0].classList.contains('oscuro'));
+    assert.ok(vistas[0].classList.contains('cristal'));
+
+    rechazar=true;
+    await opaco.click();
+    assert.equal(cristal.getAttribute('aria-pressed'),'true');
+    assert.ok(vistas.every(v=>v.classList.contains('cristal')));
+    assert.ok(toasts.some(t=>t.raw.includes('no se pudo guardar el material')));
+
+    rechazar=false;
+    const vuelta=opaco.click();
+    await Promise.resolve();
+    confirmar();
+    await vuelta;
+    assert.equal(material,'opaco');
+    assert.equal(opaco.getAttribute('aria-pressed'),'true');
+    assert.ok(vistas.every(v=>v.classList.contains('solido')));
+});
+
+test('Apariencia previsualiza la transparencia y confirma el cambio al soltar',async()=>{
+    const guardados=[];
+    let rechazar=false;
+    const {ctx,root}=createHarness(async(cmd,args)=>{
+        if(cmd==='bookos_get_config')return JSON.stringify({
+            tema:'claro',tema_efectivo:'claro',efectos:'completos',superficies:'cristal',
+            cristal_transparencia:50,
+        });
+        if(cmd==='get_current_wallpaper')return JSON.stringify({path:''});
+        if(cmd==='bookos_apply_config'){
+            if(rechazar)throw new Error('no se pudo guardar la transparencia');
+            guardados.push(args.config.cristal_transparencia);
+        }
+        return '{}';
+    });
+    await ctx.desktop.appearance(root);
+    const control=root.querySelector('#ap-cristal-transparencia');
+    const lectura=root.querySelector('#ap-valor-transparencia');
+    const vista=root.querySelector('[data-vista-material]');
+    let alfa;
+    vista.style.setProperty=(clave,valor)=>{if(clave==='--material-barra')alfa=valor;};
+    assert.equal(lectura.value,'50 %');
+    await control.dispatchEvent({type:'input'});
+    const alfaInicial=alfa;
+    control.value='85';
+    await control.dispatchEvent({type:'input'});
+    assert.equal(lectura.value,'85 %');
+    assert.ok(alfa<alfaInicial);
+    assert.deepEqual(guardados,[]);
+    await control.dispatchEvent({type:'change'});
+    assert.deepEqual(guardados,[85]);
+    rechazar=true;
+    control.value='10';
+    await control.dispatchEvent({type:'input'});
+    await control.dispatchEvent({type:'change'});
+    assert.equal(Number(control.value),85);
+    assert.equal(lectura.value,'85 %');
+    rechazar=false;
+    await root.querySelector('[data-material="opaco"]').click();
+    assert.ok(control.disabled);
+});
+
 test('Batería: modo de bajo consumo unificado lee estado inicial y envía solo bajo_consumo',async()=>{
     const calls=[];
     const {ctx,root}=createHarness(async(cmd,args)=>{

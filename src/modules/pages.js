@@ -1,5 +1,5 @@
 import * as desktop from './pages/desktop.js';
-import{setupWallpaperPreviews}from'./pages/wallpaper-previews.js';
+import{setupWallpaperPreviews,getCachedPreview,primePreviewCache}from'./pages/wallpaper-previews.js';
 import{
     tauriInvoke,getAssetUrl,elegirRuta,t,
     getSetting,setSetting,primeSetting,ci,_icInvalidate,getCachedHwState,invalidateHwCache,
@@ -1461,7 +1461,6 @@ export async function renderActualizacion(c){
 
 // Sub-page: list of packages grouped by source (Sistema / Flatpak / AUR)
 async function renderUpdatesPackages(c, sys, flat, aur, sysInfo){
-    window.pushSubNav(()=>renderActualizacion(c));
     let activeTab='sys';
     // Hide AUR tab on non-pacman distros + Flatpak tab if not installed.
     let _isArch=true, _hasFlat=true;
@@ -1516,14 +1515,14 @@ async function renderUpdatesPackages(c, sys, flat, aur, sysInfo){
                 if(flat.count===0)return;
                 toast(_tr('Actualizando Flatpak...'),'⬇');
                 tauriInvoke('run_flatpak_update').catch(()=>{}).then(()=>toast(_tr('Flatpak actualizado'),'✅'));
-                renderActualizacion(c);
+                _backToActualizacion(c);
                 return;
             }
             if(activeTab==='aur'){
                 if(aur.count===0)return;
                 toast(_tr('Actualizando AUR...'),'⬇');
                 tauriInvoke('run_aur_update').catch(()=>{}).then(()=>toast(_tr('AUR actualizado'),'✅'));
-                renderActualizacion(c);
+                _backToActualizacion(c);
                 return;
             }
             // System (needs auth)
@@ -1534,7 +1533,7 @@ async function renderUpdatesPackages(c, sys, flat, aur, sysInfo){
                 const started=JSON.parse(await tauriInvoke('run_pacman_update_silent',{password:pwd}));
                 if(!started.ok&&!started.started)throw new Error(started.error||_tr('Contraseña incorrecta'));
                 toast(_tr('Descargando e instalando actualizaciones...'),'⬇');
-                renderActualizacion(c);
+                _backToActualizacion(c);
             }catch(e){toast('Error: '+(e.message||'Fallo'),'✕');}
         });
     }
@@ -1557,7 +1556,7 @@ async function renderUpdateDetail(c, pkg, src, sysInfo, onBack){
         </div>
     </div>
     <div class="upd-detail-actions">
-        <button class="upd-night-btn" id="upd-night">${_tr('Actualizar por la noche')}</button>
+        ${src==='sys'?`<button class="upd-night-btn" id="upd-night">${_tr('Instalar al reiniciar')}</button>`:''}
         <button class="upd-btn-now" id="upd-now">${_tr('Actualizar ahora')}</button>
     </div>
     ${renderSection(t('sec_info'))}
@@ -1569,30 +1568,38 @@ async function renderUpdateDetail(c, pkg, src, sysInfo, onBack){
         renderRowItem('Kernel',esc(sysInfo.kernel||''),''),
     ].filter(Boolean))}`;
 
-    document.getElementById('upd-night')?.addEventListener('click',()=>{
-        setSetting('NightUpdate_'+esc(pkg.name),'true');
-        toast(_tr('Programado para esta noche'),'🌙');
-    });
+    document.getElementById('upd-night')?.addEventListener('click',()=>instalarAlReiniciar(sysInfo.distro));
     document.getElementById('upd-now')?.addEventListener('click',async()=>{
         try{
             if(src==='flat'){
                 toast(_tr('Actualizando ')+pkg.name+'...','⬇');
                 tauriInvoke('run_flatpak_update').catch(()=>{}).then(()=>toast(_tr('Flatpak actualizado'),'✅'));
-                onBack(); return;
+                if(window.goBack)window.goBack();else onBack(); return;
             }
             if(src==='aur'){
                 toast(_tr('Actualizando ')+pkg.name+' (AUR)...','⬇');
                 tauriInvoke('run_aur_update').catch(()=>{}).then(()=>toast(_tr('AUR actualizado'),'✅'));
-                onBack(); return;
+                if(window.goBack)window.goBack();else onBack(); return;
             }
             const pwd=await promptUpdatePassword(sysInfo.distro);
             if(!pwd)return;
             const started=JSON.parse(await tauriInvoke('run_pacman_update_silent',{password:pwd}));
             if(!started.ok&&!started.started)throw new Error(started.error||_tr('Contraseña incorrecta'));
             toast(_tr('Actualizando ')+pkg.name+'...','⬇');
-            onBack();
+            _backToActualizacion(c);
         }catch(e){toast('Error: '+(e.message||'Fallo'),'✕');}
     });
+}
+
+// Descarga ya y deja la instalación para el próximo arranque (dnf5 offline).
+// El aviso de «lista» lo manda el backend al terminar la descarga, que puede
+// durar minutos: esta página puede estar cerrada para entonces.
+async function instalarAlReiniciar(nombre){
+    const pwd=await promptUpdatePassword(nombre);
+    if(!pwd)return;
+    const r=JSON.parse(await tauriInvoke('preparar_actualizacion_offline',{password:pwd}));
+    if(r.ok)toast(_tr('Descargando. Se instalará al reiniciar'),'⬇');
+    else toast(_tr(r.error||'Error desconocido'),'❌');
 }
 
 // macOS-style password prompt for updates
@@ -1852,7 +1859,7 @@ async function _doCheckUpdates(c){
         tauriInvoke('check_flatpak_updates',{force}).then(JSON.parse).catch(()=>({count:0,packages:[]})),
         tauriInvoke('check_aur_updates',{force}).then(JSON.parse).catch(()=>({count:0,packages:[]})),
         tauriInvoke('get_system_info').then(JSON.parse).catch(()=>({distro:'BookOS',kernel:''})),
-        getSetting('AutoUpdate','false').then(v=>v==='true'),
+        getSetting('AutoUpdate','true').then(v=>v!=='false'),
         tauriInvoke('get_bookos_release',{lang:(localStorage.getItem('bookos_lang')||'es')}).then(JSON.parse).catch(()=>({available:false,channel:'stable'})),
         tauriInvoke('get_bookos_repo_status').then(JSON.parse).catch(()=>({supported:false,enabled:false}))
     ]);}catch(e){}
@@ -1881,11 +1888,16 @@ async function _doCheckUpdates(c){
         .then(JSON.parse).catch(()=>({channel:release.channel||'stable'}))).channel || release.channel || 'stable';
     release.channel=_activeChannel;
 
-    // Pick release banner background per channel + theme
     const _isDark=document.documentElement.classList.contains('dark-mode');
-    const _bannerBg = _activeChannel==='dev'  ? './assets/update-dev.svg'
-                    : _activeChannel==='beta' ? './assets/update-beta.svg'
-                    : (_isDark ? './assets/update-stable-dark.svg' : './assets/update-stable-light.svg');
+    const _esAlbera=/^v?0\.7(?:[.+-]|$)/i.test((release.version||'').trim());
+    // Albera usa el mismo paisaje en los tres canales: el canal ya lo dice la
+    // ficha BETA/DEV, y los fondos granate y marrón no casaban con el resto.
+    const _variante = _esAlbera ? (_isDark ? 'stable-dark' : 'stable-light')
+                    : _activeChannel==='dev' || _activeChannel==='beta' ? _activeChannel
+                    : (_isDark ? 'stable-dark' : 'stable-light');
+    const _bannerBg = `./assets/update-${_esAlbera?'albera-':''}${_variante}.svg`;
+    const _estiloBanner = !_esAlbera ? '' : _variante==='stable-light'
+                       ? ' release-hero-albera release-hero-albera-light' : ' release-hero-albera';
 
     // ── Helper: BookOS release hero card (big banner with version + desc) ──
     const _releaseDesc = esc(release.description||t('upd_includes'))
@@ -1896,16 +1908,16 @@ async function _doCheckUpdates(c){
     const _changelogP = `<button class="release-changelog-link" id="rel-changelog">${_tr('Ver el registro de cambios')} ${ico('arrow-up-right',{size:14,cls:'ico-t'})}</button>`;
     const _releaseCard = release.available ? `
         <div class="bookos-release-card">
-            <div class="release-hero" style="background-image:url('${_bannerBg}')">
+            <div class="release-hero${_estiloBanner}" style="background-image:url('${_bannerBg}')">
                 <div class="release-hero-row">
-                    <img src="./assets/bookos-logo.png" class="release-hero-logo" alt="BookOS">
+                    <img src="./assets/bookos-logo.svg" class="release-hero-logo" alt="BookOS">
                     <div class="release-hero-meta">
-                        <span class="release-hero-name">${esc(release.name)}${release.channel!=='stable'?` <span class="release-channel-chip release-channel-${esc(release.channel)}">${(release.channel||'').toUpperCase()}</span>`:''}</span>
-                        <span class="release-hero-sub">${esc(release.version)}${release.size?' &nbsp;·&nbsp; '+esc(release.size):''}</span>
+                        <span class="release-hero-name">${esc(_esAlbera?'BookOS Albera':release.name)}</span>
+                        <span class="release-hero-sub">${release.channel!=='stable'?`<span class="release-channel-chip release-channel-${esc(release.channel)}">${(release.channel||'').toUpperCase()}</span> `:''}${esc(release.version)}<span id="rel-size"></span></span>
                     </div>
                     <div class="release-hero-spacer"></div>
                     <div class="release-hero-actions">
-                        <button class="release-btn release-btn-ghost" id="rel-night">${t('upd_night')||'Actualizar por la noche'}</button>
+                        <button class="release-btn release-btn-ghost" id="rel-night">${t('upd_night')}</button>
                         <button class="release-btn release-btn-primary" id="rel-now">${t('upd_now')||'Actualizar ahora'}</button>
                     </div>
                 </div>
@@ -1985,6 +1997,7 @@ async function _doCheckUpdates(c){
     _setupRepoToggle();
 
     document.getElementById('upd-goto-pkgs')?.addEventListener('click',()=>{
+        if(window.pushSubNav)window.pushSubNav(()=>renderActualizacion(c));
         renderUpdatesPackages(c,sys,flat,aur,sysInfo);
     });
     // Menu button (3 dots) → open channel picker dialog.
@@ -1998,10 +2011,13 @@ async function _doCheckUpdates(c){
     document.getElementById('rel-changelog')?.addEventListener('click',()=>{
         tauriInvoke('open_external_url',{url:_changelogUrl}).catch(()=>{});
     });
-    document.getElementById('rel-night')?.addEventListener('click',()=>{
-        setSetting('NightRelease',release.version||'1');
-        toast(t('upd_scheduled_night')||'Programado para esta noche');
-    });
+    // El tamaño tarda lo que dnf en resolver (segundos): se rellena después
+    // para no frenar la página.
+    if(release.available)tauriInvoke('bookos_release_download_size').then(tam=>{
+        const el=document.getElementById('rel-size');
+        if(tam&&el)el.textContent=` · ${tam}`;
+    }).catch(()=>{});
+    document.getElementById('rel-night')?.addEventListener('click',()=>instalarAlReiniciar(release.name));
     document.getElementById('rel-now')?.addEventListener('click',async()=>{
         const pwd=await promptUpdatePassword(release.name||'BookOS');
         if(!pwd)return;
@@ -2027,23 +2043,38 @@ async function _doCheckUpdates(c){
     });
 }
 
+// Returns cleanly to the root "Actualización de software" view without leaving duplicate breadcrumbs
+function _backToActualizacion(c){
+    const hist=window._navHistory;
+    if(Array.isArray(hist)){
+        while(hist.length>1 && hist[hist.length-1]?._subNav && hist[hist.length-2]?._subNav){
+            hist.pop();
+        }
+    }
+    if(window.goBack && Array.isArray(hist) && hist[hist.length-1]?._subNav){
+        window.goBack();
+    }else{
+        renderActualizacion(c);
+    }
+}
+
 // Renders a dedicated "installing" screen — used when update is already running on page load
 function _renderUpdateRunning(c, initialProgress){
     c.innerHTML=renderHeader(t('hdr_updates'))+
     `<div class="upd-card">
-        <div class="upd-card-icon"><img src="assets/book-os.svg" alt="BookOS"></div>
+        <div class="upd-card-icon"><img src="./assets/bookos-logo.svg" alt="BookOS"></div>
         <div class="upd-card-body">
             <div class="upd-card-top">
                 <div class="upd-card-info">
-                    <span class="upd-card-name">Instalando actualizaciones</span>
-                    <span class="upd-card-ver">No cierres la aplicación</span>
+                    <span class="upd-card-name">${_tr('Instalando actualizaciones')}</span>
+                    <span class="upd-card-ver">${_tr('No cierres la aplicación')}</span>
                 </div>
             </div>
             <div class="upd-progress-wrap" id="upd-progress">
                 <div class="upd-progress-track"><div class="upd-progress-fill indeterminate" id="upd-bar"></div></div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px">
-                    <span class="upd-progress-label" id="upd-text">Instalando...</span>
-                    <button class="bk-dbtn cancel" id="upd-cancel" style="padding:4px 14px;font-size:12px;margin-left:12px">Cancelar</button>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px">
+                    <span class="upd-progress-label" id="upd-text" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_tr('Instalando')}...</span>
+                    <button class="bk-dbtn cancel" id="upd-cancel" style="flex:0 0 auto;width:auto;height:32px;padding:0 16px;font-size:12px;border-radius:10px">${_tr('Cancelar')}</button>
                 </div>
             </div>
         </div>
@@ -2061,14 +2092,14 @@ function _renderUpdateRunning(c, initialProgress){
 
 function _startUpdatePolling(c,bar,text,progressWrap,sysInfo){
     if(bar) bar.classList.add('indeterminate');
-    let dots=0;
     const poll=setInterval(async()=>{
         try{
             if(!document.getElementById('upd-bar')){clearInterval(poll);return;}
             const p=JSON.parse(await tauriInvoke('get_update_progress'));
-            dots=(dots+1)%4;
             if(p.running){
-                if(text) text.textContent=(p.output?p.output.split('\n').pop().substring(0,40):'Instalando')+'.'.repeat(dots+1);
+                const lastLine=(p.output||'').split('\n').map(s=>s.trim()).filter(Boolean).pop();
+                const base=(lastLine?lastLine.substring(0,40):_tr('Instalando')).replace(/\.+$/,'');
+                if(text) text.textContent=`${base}...`;
             }
             if(p.done){
                 clearInterval(poll);
@@ -2807,8 +2838,8 @@ const _ENCAJES=[['rellenar','Rellenar'],['ajustar','Ajustar'],['ancho','A lo anc
 export async function renderFondos(c){
     const pageEpoch=window._navEpoch;
     c.innerHTML=renderHeader(t('hdr_wallpaper_style'))+renderSkeleton(2);
-    const [current,wallpapers,encajeGuardado]=await Promise.all([
-        tauriInvoke('get_current_wallpaper').then(r=>JSON.parse(r).path||'').catch(()=>''),
+    const [currentData,wallpapers,encajeGuardado]=await Promise.all([
+        tauriInvoke('get_current_wallpaper').then(r=>JSON.parse(r)).catch(()=>({})),
         tauriInvoke('get_wallpapers').then(JSON.parse).catch(()=>null),
         // Sin escritorio BookOS, o con uno anterior que no conoce la clave, no
         // hay encaje que elegir y el control no se enseña.
@@ -2819,6 +2850,7 @@ export async function renderFondos(c){
         c.innerHTML=renderHeader(t('hdr_wallpaper_style'))+renderError('No se pudieron cargar los fondos de pantalla',{onRetry:()=>renderFondos(c)});
         return;
     }
+    const current=currentData?.path||'';
     // Las dos mitades de una pareja de BookOS son el mismo fondo: en tema
     // oscuro el actual es `Dark/purple_dark.png` y la galería enseña
     // `Light/purple.png`. Comparando rutas salía dos veces y ninguna marcada.
@@ -2826,22 +2858,43 @@ export async function renderFondos(c){
     const _mismoFondo=(a,b)=>!!a&&!!b&&_clave(a)===_clave(b);
     if(current&&!wallpapers.some(w=>_mismoFondo(w.path,current)))
         wallpapers.unshift({name:nombreFondo(current),path:current,thumbnail:current,dark:'',origen:'usuario'});
+    if(current){
+        if(currentData?.preview)primePreviewCache(tauriInvoke,current,currentData.preview,true);
+        if(currentData?.thumbPreview)primePreviewCache(tauriInvoke,current,currentData.thumbPreview,false);
+    }
+    for(const w of wallpapers){
+        const p=w.thumbnail||w.path;
+        if(p&&w.preview)primePreviewCache(tauriInvoke,p,w.preview,false);
+        if(w.dark&&w.darkPreview)primePreviewCache(tauriInvoke,w.dark,w.darkPreview,false);
+    }
+    const cachedOf=(path,direct='',hero=false)=>direct||getCachedPreview(tauriInvoke,path,hero);
     const tipo=w=>w?.dark?'Claro y oscuro: cambia con el tema':_esVideo(w?.path||'')?'Vídeo':'Imagen';
-    const img=(path,extra='')=>`<img data-preview-path="${esc(path)}" class="wp-card-img${extra}" decoding="async" alt="" onerror="this.style.opacity='0'">`;
-    const tarjeta=w=>{
+    const img=(path,cached='',extra='',lazy=false)=>cached
+        ?`<img src="${esc(getAssetUrl(cached))}" data-preview-src="${esc(path)}" class="wp-card-img${extra}" decoding="async"${lazy?' loading="lazy"':''} alt="">`
+        :`<img data-preview-path="${esc(path)}" class="wp-card-img${extra}" decoding="async" alt="">`;
+    const tarjeta=(w,lazy=false)=>{
         const on=_mismoFondo(w.path,current);
-        return `<button type="button" class="fnd-tarjeta${on?' active':''}" data-path="${esc(w.path)}" aria-pressed="${on}" aria-label="${esc(nombreFondo(w.path))}">
-            <span class="fnd-miniatura">${img(w.thumbnail||w.path)}${w.dark?img(w.dark,' fnd-oscura'):''}${w.dark?`<span class="fnd-insignia" title="${esc(_tr('Claro y oscuro'))}">${_ICONO_PAREJA}</span>`:_esVideo(w.path)?`<span class="fnd-insignia">${_ICONO_VIDEO}</span>`:''}</span>
+        const mainPath=w.thumbnail||w.path;
+        return `<button type="button" class="fnd-tarjeta${on?' active':''}" data-path="${esc(w.path)}" aria-pressed="${on}" aria-label="${esc(nombreFondo(w.path))}" title="${esc(nombreFondo(w.path))}">
+            <span class="fnd-miniatura">${img(mainPath,cachedOf(mainPath,w.preview),'',lazy)}${w.dark?img(w.dark,cachedOf(w.dark,w.darkPreview),' fnd-oscura',lazy):''}${w.dark?`<span class="fnd-insignia" title="${esc(_tr('Claro y oscuro'))}">${_ICONO_PAREJA}</span>`:_esVideo(w.path)?`<span class="fnd-insignia">${_ICONO_VIDEO}</span>`:''}</span>
             <span class="fnd-nombre-tarjeta">${esc(nombreFondo(w.path))}</span>
         </button>`;
     };
     const bookos=wallpapers.filter(w=>w.origen==='bookos'),tuyos=wallpapers.filter(w=>w.origen!=='bookos');
     const seccion=(titulo,n,extra='')=>`<div class="fnd-seccion"><span>${_tr(titulo)}</span>${extra||(n?`<span class="fnd-cuenta">${n}</span>`:'')}</div>`;
     const mas=tuyos.length>_FONDOS_VISIBLES?`<button type="button" class="fnd-mas" data-wp-more>${_tr('Mostrar todos')} (${tuyos.length})</button>`:'';
+    const paletaDesplegada=localStorage.getItem('bookos_paleta_desplegada')==='1';
+    const heroCached=cachedOf(current,currentData?.preview||'',true);
+    const heroThumb=cachedOf(current,currentData?.thumbPreview||'',false);
+    const heroImgHtml=heroCached
+        ?`<img src="${esc(getAssetUrl(heroCached))}" data-preview-src="${esc(current)}" data-preview-hero="1" class="wp-desktop-bg" id="wp-screen-img" alt="" decoding="async" fetchpriority="high">`
+        :heroThumb
+            ?`<img src="${esc(getAssetUrl(heroThumb))}" data-preview-path="${esc(current)}" class="wp-desktop-bg" id="wp-screen-img" alt="" decoding="async" fetchpriority="high">`
+            :`<img data-preview-path="${esc(current)}" class="wp-desktop-bg" id="wp-screen-img" alt="" decoding="async" fetchpriority="high">`;
 
     c.innerHTML=renderHeader(t('hdr_wallpaper_style'))+`<div class="fnd-cab">
         <div class="wp-desktop-screen fnd-vista" id="wp-screen" aria-hidden="true">
-            <img data-preview-path="${esc(current)}" class="wp-desktop-bg" id="wp-screen-img" alt="" decoding="async" onerror="this.style.opacity='0'">
+            ${heroImgHtml}
         </div>
         <div class="fnd-info">
             <div class="theme-block fnd-ficha">
@@ -2855,27 +2908,31 @@ export async function renderFondos(c){
         </div>
     </div>
     <div id="wp-grid">
-        ${bookos.length?seccion('Fondos de BookOS',bookos.length)+`<div class="wallpaper-grid">${bookos.map(tarjeta).join('')}</div>`:''}
+        ${bookos.length?seccion('Fondos de BookOS',bookos.length)+`<div class="wallpaper-grid">${bookos.map(w=>tarjeta(w)).join('')}</div>`:''}
         ${seccion('Tus fondos',tuyos.length,mas)}
         <div class="wallpaper-grid" id="fnd-tuyos">
             <button type="button" class="fnd-anadir-tarjeta" data-wp-add>${SVGI.plus.replace(/width="16" height="16"/,'width="22" height="22"')}<span>${_tr('Añadir…')}</span></button>
-            ${tuyos.slice(0,_FONDOS_VISIBLES).map(tarjeta).join('')}
+            ${tuyos.slice(0,_FONDOS_VISIBLES).map(w=>tarjeta(w)).join('')}
         </div>
     </div>
-    ${renderSection('Paleta de colores')}
+    <button type="button" class="section-header dyn-desplegar" id="dyn-desplegar" aria-expanded="${paletaDesplegada}" aria-controls="dyn-panel">
+        <span>${_tr('Paleta de colores')}</span>${chevron()}
+    </button>
     <div class="theme-block dyn-off" id="dyn-block">
-        <div class="dyn-mockups" id="dyn-mockups"></div>
         ${renderRowItem('Paleta dinámica de BookOS','Tiñe las apps y el acento del escritorio con los colores de tu fondo',renderToggle('dyncolor',false))}
-        <div id="dyn-body" style="display:none">
-            ${renderRowItem('Aplicar paleta a los iconos','Recolorea los iconos de las apps con el tono elegido',renderToggle('dyniconos',false))}
-            <div class="dyn-tabs">
-                <button class="dyn-tab on" data-tab="wall">${_tr('Colores del fondo')}</button>
-                <button class="dyn-tab" data-tab="basic">${_tr('Colores básicos')}</button>
+        <div id="dyn-panel"${paletaDesplegada?'':' hidden'}>
+            <div id="dyn-body" style="display:none">
+                <div class="dyn-mockups" id="dyn-mockups"></div>
+                ${renderRowItem('Aplicar paleta a los iconos','Recolorea los iconos de las apps con el tono elegido',renderToggle('dyniconos',false))}
+                <div class="dyn-tabs">
+                    <button class="dyn-tab on" data-tab="wall">${_tr('Colores del fondo')}</button>
+                    <button class="dyn-tab" data-tab="basic">${_tr('Colores básicos')}</button>
+                </div>
+                <div class="dyn-strips" id="dyn-strips"></div>
+                <div class="dyn-label">${_tr('Estilo')}</div>
+                <div class="dyn-styles" id="dyn-styles"></div>
+                <button class="dyn-apply" id="dyn-apply" disabled>${_tr('Aplicar')}</button>
             </div>
-            <div class="dyn-strips" id="dyn-strips"></div>
-            <div class="dyn-label">${_tr('Estilo')}</div>
-            <div class="dyn-styles" id="dyn-styles"></div>
-            <button class="dyn-apply" id="dyn-apply" disabled>${_tr('Aplicar')}</button>
         </div>
     </div>`;
     const updatePreview=setupWallpaperPreviews(c,tauriInvoke,getAssetUrl);
@@ -2936,20 +2993,28 @@ export async function renderFondos(c){
             if(grid.isConnected&&window._navEpoch===pageEpoch)await renderFondos(c);
         }catch(e){toast('Error al añadir fondo','❌');}
     };
-    let aplicando=false;
+    let aplicando=false,pendiente=null;
     const aplicar=async card=>{
-        if(aplicando||card.classList.contains('active'))return;
+        if(aplicando){pendiente=card;return;}
+        if(card.classList.contains('active'))return;
         aplicando=true;
         try{encaje=parseServiceResult(await tauriInvoke('set_wallpaper',{path:card.dataset.path})).encaje;}
         catch(e){toast('Error al aplicar fondo','❌');return;}
-        finally{aplicando=false;}
+        finally{
+            aplicando=false;
+            const siguiente=pendiente;
+            pendiente=null;
+            if(siguiente?.isConnected)queueMicrotask(()=>aplicar(siguiente));
+        }
         if(!card.isConnected)return;
         _dynSeedsCache={wallpaper:'',seeds:[]}; // el fondo cambió: la caché de semillas ya no vale
         grid.querySelectorAll('.fnd-tarjeta').forEach(x=>{const on=x===card;x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on));});
         const w=wallpapers.find(x=>x.path===card.dataset.path);
         c.querySelector('#fnd-nombre').textContent=nombreFondo(card.dataset.path);
         c.querySelector('#fnd-tipo').textContent=_tr(tipo(w));
-        updatePreview(document.getElementById('wp-screen-img'),card.dataset.path);
+        const cardImg=card.querySelector('.wp-card-img:not(.fnd-oscura)');
+        const placeholder=cardImg?.getAttribute('src')||'';
+        updatePreview(document.getElementById('wp-screen-img'),card.dataset.path,placeholder);
         textoEncaje();
         mostrarEncaje(card.dataset.path);
         pintarEncaje(card.dataset.path);
@@ -2957,23 +3022,39 @@ export async function renderFondos(c){
         toast('Fondo de pantalla aplicado','🖼️');
     };
     c.querySelectorAll('[data-wp-add]').forEach(b=>b.addEventListener('click',anadir));
+    // Clic derecho (o la tecla Menú, que lanza el mismo evento) borra un fondo
+    // añadido. Solo los de ~/.local/share/wallpapers: los de Imágenes son las
+    // fotos del usuario, no una copia, y el backend tampoco los deja borrar.
+    grid.addEventListener('contextmenu',e=>{
+        const card=e.target.closest('.fnd-tarjeta');
+        if(!card?.dataset.path.includes('/.local/share/wallpapers/'))return;
+        e.preventDefault();
+        // El escritorio lo está pintando: borrarlo dejaría sin fondo la
+        // próxima sesión.
+        if(card.classList.contains('active')){toast(_tr('Elige otro fondo antes de borrar este'),'ℹ️');return;}
+        showDialog(_tr('Borrar fondo'),`${_tr('Se borrará')} «${esc(nombreFondo(card.dataset.path))}» ${_tr('de tus fondos.')}`,{
+            confirmText:_tr('Borrar'),confirmClass:'danger',
+            onConfirm:async()=>{
+                try{await tauriInvoke('remove_wallpaper',{path:card.dataset.path});}
+                catch(err){toast(_tr('No se pudo borrar el fondo'),'❌');return;}
+                toast(_tr('Fondo borrado'));
+                if(grid.isConnected&&window._navEpoch===pageEpoch)await renderFondos(c);
+            },
+        });
+    });
     grid.addEventListener('click',e=>{
         const card=e.target.closest('.fnd-tarjeta');
         if(card){aplicar(card);return;}
         const masBtn=e.target.closest('[data-wp-more]');
         if(masBtn){
             const lista=c.querySelector('#fnd-tuyos');
-            lista.insertAdjacentHTML('beforeend',tuyos.slice(_FONDOS_VISIBLES).map(tarjeta).join(''));
+            lista.insertAdjacentHTML('beforeend',tuyos.slice(_FONDOS_VISIBLES).map(w=>tarjeta(w,true)).join(''));
             updatePreview.observe(lista);
             masBtn.remove();
         }
     });
 
     setupDynamicColor(current);
-    // Las maquetas de la paleta esperaban a que se abriera la galería, que
-    // antes iba plegada. Ahora la galería está siempre: se pintan ya. Después
-    // de setupDynamicColor, que es quien escucha el evento.
-    c.querySelector('#dyn-mockups')?.dispatchEvent(new Event('wp-preview-opened'));
 }
 // ── Paleta de colores ────────────────────────────────────────────────────
 // Dos pasos, como en Android: se elige un color (del fondo o de la lista
@@ -3073,14 +3154,21 @@ async function setupDynamicColor(current){
     const stylesEl=document.getElementById('dyn-styles');
     const mockEl=document.getElementById('dyn-mockups');
     const applyBtn=document.getElementById('dyn-apply');
-    if(!body||!stripsEl||!stylesEl||!mockEl||!applyBtn)return;
+    const panel=document.getElementById('dyn-panel');
+    const desplegar=document.getElementById('dyn-desplegar');
+    if(!body||!stripsEl||!stylesEl||!mockEl||!applyBtn||!panel||!desplegar)return;
 
-    // Keep the decorative palette mockups out of the DOM until the picker opens.
-    let mockPalette=null,showMockups=false;
+    let mockPalette=null;
     const drawMockups=()=>{
-        if(showMockups&&mockEl.isConnected)mockEl.innerHTML=_dynMockups(mockPalette?(isDark()?mockPalette.dark:mockPalette.light):null);
+        if(!panel.hidden&&mockEl.isConnected)mockEl.innerHTML=_dynMockups(mockPalette?(isDark()?mockPalette.dark:mockPalette.light):null);
     };
-    mockEl.addEventListener('wp-preview-opened',()=>{showMockups=true;drawMockups();});
+    desplegar.addEventListener('click',()=>{
+        const abierto=panel.hidden;
+        panel.hidden=!abierto;
+        desplegar.setAttribute('aria-expanded',String(abierto));
+        localStorage.setItem('bookos_paleta_desplegada',abierto?'1':'0');
+        if(abierto)drawMockups();
+    });
 
     let seeds=[];                       // colores sacados del fondo
     let tab='wall';
@@ -4462,8 +4550,9 @@ export async function renderDispositivos(c){
             title:esc(d.name),
             subtitle:_budsSubtitle(d),
             right:`<div style="display:flex;align-items:center;gap:8px">
-                ${!d.connected?`<button class="bk-dbtn confirm buds-quick-conn" data-idx="${i}" style="font-size:12px;padding:5px 12px;flex-shrink:0">Conectar</button>`:''}
-                <div style="color:var(--tx2);flex-shrink:0">${SVGI.chevronR}</div>
+                ${!d.connected?`<button class="bk-dbtn confirm buds-quick-conn" data-idx="${i}" style="font-size:12px;padding:5px 12px;flex-shrink:0">Conectar</button>`
+                    // Con el botón al lado, la flecha competía con él por la acción de la fila.
+                    :`<div style="color:var(--tx2);flex-shrink:0">${SVGI.chevronR}</div>`}
             </div>`
         })));
     }

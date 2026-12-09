@@ -104,15 +104,6 @@ function medidores(r,bat){
         +medidor({id:'mt-disco',icono:'hard-drive',etiqueta:'Almacenamiento',valor:`${porcentaje(usado,d.total)} % ${_tr('usado')}`,detalle:`${bytes(usado)} / ${bytes(d.total)}`,pct:porcentaje(usado,d.total),tono:nivel==='bien'?'':nivel})
         +medidor({id:'mt-mem',icono:'memory-stick',etiqueta:'Memoria',valor:`${porcentaje(usadaMem,m.total)} % ${_tr('usado')}`,detalle:`${bytes(usadaMem)} / ${bytes(m.total)}`,pct:porcentaje(usadaMem,m.total)});
 }
-// Salud = lo que carga hoy frente a lo que cargaba de fábrica.
-function filasBateria(bat){
-    const lleno=Number(bat.energy_full),diseno=Number(bat.energy_full_design);
-    return [
-        ...(lleno>0&&diseno>0?[renderRowItem('Salud de la batería','',`<span class="mt-tam">${Math.min(100,Math.round(lleno/diseno*100))} %</span>`)]:[]),
-        ...(bat.cycle_count&&bat.cycle_count!=='0'?[renderRowItem('Ciclos de carga','',`<span class="mt-tam">${esc(bat.cycle_count)}</span>`)]:[]),
-        renderNavRow('Estado de la batería','Salud, consumo y carga',{id:'mt-bat-det'}),
-    ];
-}
 // sysfs de este equipo expone charge_* y no energy_*, así que las capacidades
 // salen vacías (0 Wh); UPower sí las da, con coma decimal y la unidad pegada.
 const numero=t=>parseFloat(String(t||'').replace(',','.'))||0;
@@ -147,7 +138,6 @@ export async function renderMantenimiento(c){
     const fallos=caidos(r).length;
     c.innerHTML=cabecera+`<section class="mt-hero" id="mt-hero" data-tono="${estado(r,null).tono}" aria-live="polite">${heroHtml(r,null)}</section>
         <div class="mt-medidores">${medidores(r,bat)}</div>`
-        +(bat?renderSection('Batería')+renderCard(filasBateria(bat)):'')
         +renderSection('Cuidado del sistema')+renderCard([
             renderNavRow('Actualización de software','Sistema y aplicaciones',{id:'mt-act'}),
             renderNavRow('Recuperación','Instantáneas y restauración',{id:'mt-rec'}),
@@ -160,7 +150,6 @@ export async function renderMantenimiento(c){
     const abrir=hijo=>{window.pushSubNav?.(()=>renderMantenimiento(c));hijo();};
     const almacenamiento=()=>abrir(()=>renderAlmacenamiento(c));
     c.querySelector('#mt-bat')?.addEventListener('click',()=>abrir(()=>renderBateriaDetalle(c,bat)));
-    c.querySelector('#mt-bat-det')?.addEventListener('click',()=>abrir(()=>renderBateriaDetalle(c,bat)));
     c.querySelector('#mt-disco').addEventListener('click',almacenamiento);
     c.querySelector('#mt-mem').addEventListener('click',()=>abrir(()=>renderMemoria(c,r)));
     c.querySelector('#mt-act').addEventListener('click',()=>window.openPage('actualizacion'));

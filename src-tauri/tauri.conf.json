@@ -19,6 +19,7 @@
           "/**",
           "$HOME/**",
         "$HOME/.cache/bookos-settings/**",
+        "$HOME/.local/share/icons/**",
           "/usr/share/wallpapers/**",
           "/usr/share/backgrounds/**"
         ]

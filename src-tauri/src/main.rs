@@ -681,6 +681,28 @@ fn format_bytes(b: u64) -> String {
     else                   { format!("{} B", b) }
 }
 
+/// Lo que dnf bajaría de verdad para `apply_bookos_release`. El SIZE del
+/// manifiesto es el de la imagen entera y no cambia con lo que ya está
+/// instalado: salía 640 MB en los cuatro canales. Sin root vale --assumeno;
+/// None si el repo del canal o bookos-meta no existen (hoy no existen), y
+/// entonces la tarjeta no enseña tamaño en vez de uno falso.
+#[tauri::command]
+async fn bookos_release_download_size() -> Option<String> {
+    let channel = read_update_conf().get("CHANNEL").cloned().unwrap_or_else(|| "stable".into());
+    let mut args = vec!["upgrade".to_string(), "--assumeno".into(), format!("--enablerepo=bookos-{}", channel)];
+    args.extend(["stable", "beta", "dev"].iter().filter(|c| **c != channel).map(|c| format!("--disablerepo=bookos-{}", c)));
+    args.push("bookos-meta".into());
+    // LC_ALL=C: la frase que se busca cambia con el idioma de dnf.
+    let out = tokio::time::timeout(
+        std::time::Duration::from_secs(60),
+        Command::new("dnf").args(&args).env("LC_ALL", "C").output(),
+    ).await.ok()?.ok()?;
+    // dnf sale con 1 por --assumeno aunque haya resuelto bien: no se mira el estado.
+    let txt = String::from_utf8_lossy(&out.stdout);
+    let resto = txt.split("Need to download ").nth(1)?;
+    Some(resto.split('.').next()?.trim().to_string())
+}
+
 #[tauri::command]
 fn get_bookos_release(lang: Option<String>) -> String {
     // Prefer user cache (refresh_bookos_release writes here when /etc not writable)
@@ -2228,11 +2250,15 @@ fn detect_pkg_mgr() -> &'static str {
     static MGR: OnceLock<&'static str> = OnceLock::new();
     MGR.get_or_init(|| {
         let p = std::path::Path::new;
-        if p("/usr/bin/checkupdates").exists() || p("/usr/bin/pacman").exists() { "pacman" }
+        // pacman, al final: Fedora lo empaqueta (pacman-7.0.0-6.fc44, para
+        // construir paquetes de Arch) y mirarlo antes que dnf hacía que este
+        // equipo contara 0 actualizaciones. checkupdates sí es solo de Arch.
+        if p("/usr/bin/checkupdates").exists() { "pacman" }
         else if p("/usr/bin/dnf5").exists()   { "dnf5" }
         else if p("/usr/bin/dnf").exists()    { "dnf" }
         else if p("/usr/bin/apt").exists()    { "apt" }
         else if p("/usr/bin/zypper").exists() { "zypper" }
+        else if p("/usr/bin/pacman").exists() { "pacman" }
         else { "unknown" }
     })
 }
@@ -2359,6 +2385,40 @@ fn detect_pkg_mgr() -> &'static str {
 // Arranca la actualización en background y retorna inmediatamente.
 // Usa paru -Syu para actualizar tanto paquetes oficiales como AUR.
 // La contraseña se envía por stdin; paru la reenvía a sudo mediante --sudoflags=-S.
+// «Actualizar por la noche»: descarga ahora y deja la transacción para el
+// próximo arranque (dnf5 offline). NO_REBOOT hace que `offline reboot` solo
+// marque /system-update sin reiniciar; systemd la aplica al encender, antes del
+// escritorio, así nada se instala con apps abiertas. La contraseña se comprueba
+// antes de lanzar la descarga para no fallar minutos después.
+#[tauri::command] async fn preparar_actualizacion_offline(password: String) -> String {
+    let mgr = detect_pkg_mgr();
+    if mgr != "dnf5" && mgr != "dnf" {
+        return r#"{"ok":false,"error":"Solo disponible con dnf"}"#.into();
+    }
+    let prueba = run_sudo_command("true".into(), vec![], password.clone()).await;
+    if !prueba.starts_with(r#"{"ok":true"#) {
+        return r#"{"ok":false,"error":"Contraseña incorrecta"}"#.into();
+    }
+    // La instantánea va ahora: en el arranque offline no hay dónde hacerla, y
+    // hasta entonces el sistema no cambia.
+    let snap = if should_snapshot(true) { "snapper -c root create -c number -d 'Antes de actualizar paquetes' 2>/dev/null; " } else { "" };
+    let orden = format!("{snap}dnf5 upgrade --offline -y --refresh && DNF_SYSTEM_UPGRADE_NO_REBOOT=1 dnf5 offline reboot -y");
+    tauri::async_runtime::spawn(async move {
+        let r = run_sudo_command("sh".into(), vec!["-c".into(), orden], password).await;
+        let ok = r.starts_with(r#"{"ok":true"#);
+        let es = idioma_interfaz() == "es";
+        let (titulo, cuerpo) = match (ok, es) {
+            (true, true) => ("Actualización lista", "Se instalará la próxima vez que enciendas o reinicies el equipo."),
+            (true, false) => ("Update ready", "It will be installed the next time you turn on or restart the device."),
+            (false, true) => ("No se pudo preparar la actualización", "Abre Actualización de software para intentarlo de nuevo."),
+            (false, false) => ("Couldn't prepare the update", "Open Software update to try again."),
+        };
+        if !ok { eprintln!("actualización offline: {r}"); }
+        let _ = Command::new("notify-send").args(["-a", "BookOS", "-i", "software-update-available", titulo, cuerpo]).status().await;
+    });
+    r#"{"ok":true}"#.into()
+}
+
 #[tauri::command] fn run_pacman_update_silent(password: String, state: tauri::State<UpdateState>) -> String {
     use std::io::Write;
     {
@@ -3615,20 +3675,32 @@ const FONDO_EXTENSIONES: [&str; 9] = ["jpg","jpeg","png","webp","mp4","webm","mk
 #[tauri::command] async fn get_wallpapers() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(list_wallpapers).await.map_err(|e| e.to_string())
 }
-fn list_wallpapers() -> String {
-    let mut wallpapers: Vec<String> = Vec::new();
-    // Los de BookOS primero, en las mismas carpetas donde los busca el
-    // escritorio (`bookos-shell/src/fondos.rs`). No son paquetes de KDE —van
-    // sueltos en `Light/` y `Dark/`— y el recorrido de abajo no los veía: la
-    // galería enseñaba los fondos de Plasma y ninguno de los propios. Uno por
-    // pareja, el claro: al elegirlo, `set_wallpaper` escribe los dos.
-    let home = std::env::var("HOME").unwrap_or_default();
-    for base in carpetas_fondos_bookos() {
+#[cfg(test)]
+fn listar_coleccion_bookos(carpetas: [&str; 2], wallpapers: &mut Vec<String>) {
+    let cache = wallpaper_preview::preview_cache_dir();
+    let existing = wallpaper_preview::existing_cache_entries(&cache);
+    listar_coleccion_bookos_en_cache(carpetas, &cache, &existing, wallpapers);
+}
+
+fn listar_coleccion_bookos_en_cache(
+    carpetas: [&str; 2],
+    cache: &std::path::Path,
+    existing: &std::collections::HashSet<std::ffi::OsString>,
+    wallpapers: &mut Vec<String>,
+) {
+    for base in carpetas {
         let Ok(entries) = fs::read_dir(format!("{base}/Light")) else { continue };
+        // Por familia, el SVG antes que el ráster, como el escritorio
+        // (`instaladas` en bookos-shell/src/fondos.rs): es vectorial y se ve
+        // nítido de cerca. El PNG de al lado queda de respaldo y no se lista.
+        const FORMATOS: [&str; 5] = ["svg","png","webp","jpg","jpeg"];
+        let rango = |p: &std::path::PathBuf| p.extension()
+            .and_then(|x| FORMATOS.iter().position(|f| x.eq_ignore_ascii_case(f)));
         let mut claros: Vec<_> = entries.flatten().map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| ["png","jpg","jpeg","webp"].contains(&x.to_string_lossy().to_lowercase().as_str())))
+            .filter(|p| rango(p).is_some_and(|i| i > 0 || pareja_de_fondo(&p.to_string_lossy()).is_some()))
             .collect();
-        claros.sort();
+        claros.sort_by_key(|p| (p.file_stem().map(|s| s.to_os_string()), rango(p)));
+        claros.dedup_by(|b, a| a.file_stem() == b.file_stem());
         for path in claros {
             let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
             let mut nombre = stem.replace(['_', '-'], " ");
@@ -3637,10 +3709,25 @@ fn list_wallpapers() -> String {
             // La variante oscura va aparte para que la galería enseñe la
             // pareja partida en dos, como se ve al cambiar de tema.
             let oscuro = pareja_de_fondo(&p).map(|(_, o)| o).unwrap_or_default();
-            wallpapers.push(format!(r#"{{"name":"{}","path":"{}","thumbnail":"{}","dark":"{}","origen":"bookos"}}"#, esc(&nombre), esc(&p), esc(&p), esc(&oscuro)));
+            let preview = wallpaper_preview::cached_preview_in(&p, false, cache, Some(existing)).unwrap_or_default();
+            let dark_preview = wallpaper_preview::cached_preview_in(&oscuro, false, cache, Some(existing)).unwrap_or_default();
+            wallpapers.push(format!(
+                r#"{{"name":"{}","path":"{}","thumbnail":"{}","dark":"{}","preview":"{}","darkPreview":"{}","origen":"bookos"}}"#,
+                esc(&nombre), esc(&p), esc(&p), esc(&oscuro), esc(&preview), esc(&dark_preview)
+            ));
         }
-        // Instalados y en desarrollo son los mismos: con encontrar unos basta.
+        // Una sola copia por colección aunque estén disponibles la instalada y la del repositorio.
         break;
+    }
+}
+
+fn list_wallpapers() -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let cache = wallpaper_preview::preview_cache_dir();
+    let existing = wallpaper_preview::existing_cache_entries(&cache);
+    let mut wallpapers = Vec::new();
+    for carpetas in carpetas_fondos_bookos() {
+        listar_coleccion_bookos_en_cache(carpetas.each_ref().map(String::as_str), &cache, &existing, &mut wallpapers);
     }
     // Los paquetes de fondos de Plasma (`/usr/share/wallpapers/<Nombre>/contents`)
     // ya no se listan: BookOS no usa Plasma, y la galería enseñaba Altai o
@@ -3657,7 +3744,11 @@ fn list_wallpapers() -> String {
                     if FONDO_EXTENSIONES.contains(&ext.as_str()) {
                         let name = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
                         let p = path.to_string_lossy().to_string();
-                        wallpapers.push(format!(r#"{{"name":"{}","path":"{}","thumbnail":"{}","dark":"","origen":"usuario"}}"#, esc(&name), esc(&p), esc(&p)));
+                        let preview = wallpaper_preview::cached_preview_in(&p, false, &cache, Some(&existing)).unwrap_or_default();
+                        wallpapers.push(format!(
+                            r#"{{"name":"{}","path":"{}","thumbnail":"{}","dark":"","preview":"{}","darkPreview":"","origen":"usuario"}}"#,
+                            esc(&name), esc(&p), esc(&p), esc(&preview)
+                        ));
                     }
                 }
             }
@@ -3697,9 +3788,43 @@ fn list_wallpapers() -> String {
     }
     format!(r#"{{"ok":true,"added":{}}}"#, added)
 }
+/// Borra un fondo añadido con «+». Solo dentro de `~/.local/share/wallpapers`,
+/// donde `add_wallpapers` guarda sus copias: los de Imágenes también salen en la
+/// galería, pero son las fotos del usuario y no una copia. Se compara la ruta
+/// canónica para que `..` o un enlace no saquen el borrado de esa carpeta.
+#[tauri::command] fn remove_wallpaper(path: String) -> Result<(), String> {
+    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
+    let carpeta = fs::canonicalize(format!("{home}/.local/share/wallpapers")).map_err(|e| e.to_string())?;
+    let fondo = fs::canonicalize(&path).map_err(|e| e.to_string())?;
+    if fondo.parent() != Some(carpeta.as_path()) {
+        return Err("Solo se pueden borrar los fondos añadidos".into());
+    }
+    fs::remove_file(&fondo).map_err(|e| e.to_string())
+}
 #[tauri::command] async fn get_current_wallpaper() -> String {
     match bookos_desktop::config_value().await {
-        Ok(d)=>serde_json::json!({"path":fondo_efectivo(&d)}).to_string(),Err(e)=>system_client::failure(e)
+        // Si el archivo ya no existe (un paquete que movió sus fondos), la
+        // galería lo pintaba como una tarjeta vacía: se trata como sin fondo.
+        Ok(d)=>{
+            let path = fondo_efectivo(&d);
+            let path = if std::path::Path::new(&path).is_file() { path } else { String::new() };
+            let (preview, thumb_preview) = if path.is_empty() {
+                (String::new(), String::new())
+            } else {
+                let p = path.clone();
+                tokio::task::spawn_blocking(move || {
+                    let cache = wallpaper_preview::preview_cache_dir();
+                    (
+                        wallpaper_preview::cached_preview_in(&p, true, &cache, None).unwrap_or_default(),
+                        wallpaper_preview::cached_preview_in(&p, false, &cache, None).unwrap_or_default(),
+                    )
+                })
+                .await
+                .unwrap_or_default()
+            };
+            serde_json::json!({"path":path,"preview":preview,"thumbPreview":thumb_preview}).to_string()
+        }
+        Err(e)=>system_client::failure(e)
     }
 }
 
@@ -3757,7 +3882,9 @@ async fn sincronizar_acento_escritorio() -> Result<(), String> {
     }
     let d = bookos_desktop::config_value().await?;
     let fondo = fondo_efectivo(&d);
-    let semillas = palette::seeds_from_image(&fondo)?;
+    let semillas = tokio::task::spawn_blocking(move || palette::seeds_from_image_cached(&fondo))
+        .await
+        .map_err(|e| e.to_string())??;
     let Some(semilla) = semillas.first() else { return Ok(()) };
     bookos_desktop::bookos_apply_config(serde_json::json!({"acento": acento_mas_cercano(semilla)})).await.map(|_| ())
 }
@@ -3788,11 +3915,18 @@ fn pareja_de_fondo(path: &str) -> Option<(String, String)> {
 /// Ruta del fondo actual, sin envolver en JSON: la usa también el color
 /// dinámico, que necesita el path a secas para leer la imagen.
 
-/// Carpetas de los fondos de BookOS. Sus imágenes están hechas a la medida de
-/// la pantalla y siempre rellenan: no tienen encaje que elegir.
-fn carpetas_fondos_bookos() -> [String; 2] {
+/// Carpetas de los fondos de BookOS, una por versión y la más nueva primero:
+/// como en macOS, la galería enseña los de la versión actual y detrás los de
+/// las anteriores. Cada versión, la instalada y la del repositorio (la de
+/// desarrollo solo se usa si no hay instalada). Misma estructura que
+/// `bases()` en `bookos-shell/src/fondos.rs` y que instala bookos-branding.
+/// Sus imágenes están hechas a la medida de la pantalla y siempre rellenan.
+fn carpetas_fondos_bookos() -> Vec<[String; 2]> {
     let home = std::env::var("HOME").unwrap_or_default();
-    [format!("{home}/Descargas/BookOS/BookOS-Wallpapers/Wallpapers-0.6"), "/usr/share/wallpapers/BookOS".into()]
+    ["0.7", "0.6"].iter().map(|v| [
+        format!("/usr/share/wallpapers/BookOS/{v}/Wallpapers-{v}"),
+        format!("{home}/Descargas/BookOS/BookOS-Wallpapers/{v}/Wallpapers-{v}"),
+    ]).collect()
 }
 
 /// La clave de un fondo en `FondoEncajes`. Las dos mitades de una pareja son el
@@ -3805,7 +3939,11 @@ fn clave_encaje(path: &str) -> String {
 /// El encaje de cada fondo se guarda aquí porque el escritorio solo conoce uno,
 /// el del fondo que pinta. Sin entrada, rellena, igual que un escritorio nuevo.
 fn encaje_de_fondo(ajustes: &serde_json::Value, path: &str) -> String {
-    if carpetas_fondos_bookos().iter().any(|base| std::path::Path::new(path).starts_with(base)) {
+    // Por la raíz y no por las carpetas de versión: todo lo de BookOS rellena.
+    let home = std::env::var("HOME").unwrap_or_default();
+    if ["/usr/share/wallpapers/BookOS".to_owned(), format!("{home}/Descargas/BookOS/BookOS-Wallpapers")].iter()
+        .any(|base| std::path::Path::new(path).starts_with(base))
+    {
         return "rellenar".into();
     }
     ajustes["FondoEncajes"][clave_encaje(path)].as_str().unwrap_or("rellenar").to_owned()
@@ -3848,7 +3986,11 @@ fn encaje_de_fondo(ajustes: &serde_json::Value, path: &str) -> String {
             Ok(config) => fondo_efectivo(&config),
             Err(e) => { eprintln!("[fondo] no se pudo leer el fondo aplicado: {e}"); path }
         };
-        match palette::seeds_from_image(&fondo) {
+        let seeds_res = tokio::task::spawn_blocking(move || palette::seeds_from_image_cached(&fondo))
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r);
+        match seeds_res {
             Ok(seeds) => {
                 if let Some(seed) = seeds.first() {
                     if let Err(e) = write_dynamic_palette(seed, &style).await {
@@ -4230,7 +4372,12 @@ async fn write_dynamic_palette(seed: &str, style: &str) -> Result<String, String
         match bookos_desktop::config_value().await {Ok(d)=>fondo_efectivo(&d),Err(e)=>return system_client::failure(e)}
     };
     if p.is_empty() { return r#"{"ok":false,"error":"no hay fondo de pantalla"}"#.into(); }
-    match palette::seeds_from_image(&p) {
+    let p_clone = p.clone();
+    let seeds_res = tokio::task::spawn_blocking(move || palette::seeds_from_image_cached(&p_clone))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
+    match seeds_res {
         Ok(seeds) => {
             let list = seeds.iter().map(|s| format!("\"{}\"", s)).collect::<Vec<_>>().join(",");
             format!(r#"{{"ok":true,"wallpaper":"{}","seeds":[{}]}}"#, esc(&p), list)
@@ -5033,92 +5180,18 @@ fn idioma_interfaz() -> &'static str {
     r#"{"ok":true}"#.into()
 }
 
-#[tauri::command] async fn configure_auto_update(enable: bool) -> String {
-    let home = std::env::var("HOME").unwrap_or_default();
-    let service_dir = format!("{}/.config/systemd/user", home);
-    let service_path = format!("{}/bookos-autoupdate.service", service_dir);
-    let timer_path = format!("{}/bookos-autoupdate.timer", service_dir);
-    if enable {
-        let _ = fs::create_dir_all(&service_dir);
-        let mgr = detect_pkg_mgr();
-        let sys_cmd = match mgr {
-            "pacman"      => "checkupdates 2>/dev/null | wc -l",
-            // sed '/^$/q' stops at the first blank line, dropping the trailing
-            // "Obsoleting Packages" section so it isn't counted as an update.
-            "dnf5"|"dnf"  => "dnf check-update -q 2>/dev/null | sed '/^$/q' | grep -cE '^[a-zA-Z0-9][^ ]* +[^ ]+ +[^ ]+'",
-            "apt"         => "apt list --upgradable 2>/dev/null | grep -c '/'",
-            "zypper"      => "zypper -q list-updates 2>/dev/null | grep -c '^v '",
-            _             => "echo 0",
-        };
-        let flat_cmd = "command -v flatpak >/dev/null && flatpak remote-ls --updates --columns=application 2>/dev/null | wc -l || echo 0";
-        // Two-tier notification:
-        //   1. If /etc/bookos-release has a new VERSION (≠ INSTALLED) → notify BookOS release
-        //   2. Always: if package updates pending → notify package count
-        // Multi-lang: ES if LANG starts with es, else EN.
-        // Icon: prefer hicolor bookos-settings, fall back to system theme.
-        let exec = format!(
-"/bin/sh -c '\
-CFG=\"$HOME/.config/bookos/settings.json\"; \
-if [ -f \"$CFG\" ] && grep -q \"\\\"UpdateNotifications\\\"[[:space:]]*:[[:space:]]*\\\"false\\\"\" \"$CFG\"; then exit 0; fi; \
-LANG_PREFIX=$(echo \"${{LC_ALL:-${{LC_MESSAGES:-${{LANG:-en}}}}}}\" | cut -c1-2); \
-if [ -f \"$CFG\" ] && grep -q \"\\\"AppLanguage\\\"[[:space:]]*:[[:space:]]*\\\"es\\\"\" \"$CFG\"; then LANG_PREFIX=es; fi; \
-if [ -f \"$CFG\" ] && grep -q \"\\\"AppLanguage\\\"[[:space:]]*:[[:space:]]*\\\"en\\\"\" \"$CFG\"; then LANG_PREFIX=en; fi; \
-ICON=software-update-available; \
-[ -f /usr/share/icons/hicolor/scalable/apps/bookos-settings.svg ] && ICON=bookos-settings; \
-[ \"$LANG_PREFIX\" = \"es\" ] && OPENLBL=Abrir || OPENLBL=Open; \
-nclick() {{ \
-  ACT=$(notify-send -u normal --icon=$ICON -a \"BookOS\" -c \"system.software-update\" -h string:desktop-entry:bookos-settings --wait -A \"default=$OPENLBL\" -A \"open=$OPENLBL\" \"$1\" \"$2\"); \
-  if [ \"$ACT\" = default ] || [ \"$ACT\" = open ]; then \
-    echo actualizacion > /tmp/bookos-start-page; \
-    gtk-launch bookos-settings.desktop >/dev/null 2>&1 || bookos-settings --page actualizacion >/dev/null 2>&1 & \
-  fi; \
-}}; \
-# ── BookOS release check ─────────────────────────────────
-if [ -f /etc/bookos-release ]; then \
-  REL_VER=$(grep -m1 ^VERSION= /etc/bookos-release | cut -d= -f2-); \
-  REL_INST=$(grep -m1 ^INSTALLED= /etc/bookos-release | cut -d= -f2- | sed \"s/.*[Bb]ook[Oo][Ss][[:space:]]*//\"); \
-  REL_NAME=$(grep -m1 ^NAME= /etc/bookos-release | cut -d= -f2-); \
-  if [ -n \"$REL_VER\" ] && [ \"$REL_VER\" != \"$REL_INST\" ]; then \
-    if [ \"$LANG_PREFIX\" = \"es\" ]; then \
-      T_TITLE=\"Nueva versión de BookOS\"; \
-      T_BODY=\"$REL_NAME está disponible. Abre Ajustes para instalar.\"; \
-    else \
-      T_TITLE=\"New BookOS version\"; \
-      T_BODY=\"$REL_NAME is available. Open Settings to install.\"; \
-    fi; \
-    nclick \"$T_TITLE\" \"$T_BODY\"; \
-  fi; \
-fi; \
-# ── Package updates ───────────────────────────────────────
-SYS=$({sys_cmd}); FL=$({flat_cmd}); TOTAL=$((SYS+FL)); \
-if [ \"$TOTAL\" -gt 0 ]; then \
-  if [ \"$LANG_PREFIX\" = \"es\" ]; then \
-    [ \"$TOTAL\" = \"1\" ] && U_TITLE=\"1 actualización disponible\" || U_TITLE=\"$TOTAL actualizaciones disponibles\"; \
-    U_BODY=\"Abre BookOS Settings para revisar e instalar.\"; \
-  else \
-    [ \"$TOTAL\" = \"1\" ] && U_TITLE=\"1 update available\" || U_TITLE=\"$TOTAL updates available\"; \
-    U_BODY=\"Open BookOS Settings to review and install.\"; \
-  fi; \
-  nclick \"$U_TITLE\" \"$U_BODY\"; \
-fi'",
-            sys_cmd = sys_cmd, flat_cmd = flat_cmd
-        );
-        let service = format!(
-            "[Unit]\nDescription=BookOS Auto Update Check\n\n[Service]\nType=oneshot\nExecStart={}\n",
-            exec
-        );
-        let timer = "[Unit]\nDescription=BookOS Auto Update Check Timer\n\n[Timer]\nOnCalendar=daily\nPersistent=true\nRandomizedDelaySec=15min\n\n[Install]\nWantedBy=timers.target\n";
-        let _ = fs::write(&service_path, service);
-        let _ = fs::write(&timer_path, timer);
-        let _ = StdCommand::new("systemctl").args(["--user","daemon-reload"]).output();
-        let ok = StdCommand::new("systemctl").args(["--user","enable","--now","bookos-autoupdate.timer"]).output().is_ok();
-        format!(r#"{{"ok":{}}}"#, ok)
-    } else {
-        let _ = StdCommand::new("systemctl").args(["--user","disable","--now","bookos-autoupdate.timer"]).output();
-        let _ = fs::remove_file(&service_path);
-        let _ = fs::remove_file(&timer_path);
-        r#"{"ok":true}"#.into()
-    }
+// Quien avisa de actualizaciones es el hilo de `servicio()`, que lee
+// AutoUpdate en cada vuelta. Aquí antes se generaba además un temporizador de
+// systemd que nunca arrancó: el guion iba entero en ExecStart, un comentario
+// metía un salto de línea y systemd rechazaba la unidad («Unbalanced quoting»,
+// comprobado con systemd-analyze verify). De haber funcionado, habría
+// duplicado los avisos. Solo queda borrar lo que dejaron versiones anteriores.
+#[tauri::command] async fn configure_auto_update(_enable: bool) -> String {
+    let dir = format!("{}/.config/systemd/user", std::env::var("HOME").unwrap_or_default());
+    let _ = StdCommand::new("systemctl").args(["--user","disable","--now","bookos-autoupdate.timer"]).output();
+    let _ = fs::remove_file(format!("{dir}/bookos-autoupdate.service"));
+    let _ = fs::remove_file(format!("{dir}/bookos-autoupdate.timer"));
+    r#"{"ok":true}"#.into()
 }
 
 // Returns battery % for a paired BT device via UPower
@@ -5614,7 +5687,9 @@ fn servicio() -> ! {
         std::thread::sleep(std::time::Duration::from_secs(300));
         loop {
             let cfg = load_bookos_settings();
-            let auto_upd = cfg.get("AutoUpdate").and_then(|v| v.as_str()).unwrap_or("false") == "true";
+            // Activado por defecto: en un sistema recién instalado nadie sabe que
+            // existe el interruptor, y sin él no llegaba ningún aviso.
+            let auto_upd = cfg.get("AutoUpdate").and_then(|v| v.as_str()).unwrap_or("true") != "false";
             
             if auto_upd {
                 // Count pending updates, cross-distro.
@@ -5883,7 +5958,7 @@ fn main() {
             bookos_desktop::bookos_get_appearance,bookos_desktop::bookos_lock,bookos_desktop::bookos_suspend,
             system_extras::list_keymaps_pretty,
             system_extras::set_avatar_data,
-            get_user_info,set_display_name,get_system_info,get_default_hostname,get_bookos_release,refresh_bookos_release,get_update_channel,set_update_channel,apply_bookos_release,list_bookos_snapshots,get_snapshot_support,recuperacion_activar,recuperacion_borrar,recuperacion_restaurar,reiniciar_equipo,create_snapshot,get_bookos_repo_status,set_bookos_repo,
+            get_user_info,set_display_name,get_system_info,get_default_hostname,get_bookos_release,bookos_release_download_size,refresh_bookos_release,get_update_channel,set_update_channel,apply_bookos_release,list_bookos_snapshots,get_snapshot_support,recuperacion_activar,recuperacion_borrar,recuperacion_restaurar,reiniciar_equipo,create_snapshot,get_bookos_repo_status,set_bookos_repo,
             check_hw_features,set_performance_mode,set_charge_limit,set_background_throttle,predict_battery_runtime,get_power_actions,get_firmware_power_controls,set_firmware_power_control,
             system_settings::get_wifi_status,system_settings::toggle_wifi,system_settings::get_wifi_list,system_settings::connect_wifi,system_settings::wifi_rescan,
             system_settings::get_bluetooth_status,system_settings::toggle_bluetooth,system_settings::get_bluetooth_devices,system_settings::connect_bluetooth,system_settings::disconnect_bluetooth,system_settings::bluetooth_scan,
@@ -5896,7 +5971,7 @@ fn main() {
             get_lock_timeout,set_lock_timeout,check_fingerprint,list_fingerprints,delete_fingerprint,enroll_fingerprint,get_pin,set_pin,verify_password,verify_fingerprint,
             get_locale_info,get_available_locales,set_locale,get_available_keymaps,set_keymap,
             get_datetime_info,list_timezones,set_timezone,set_ntp,
-            check_system_updates,check_aur_updates,check_flatpak_updates,run_system_update,run_pacman_update_silent,get_update_progress,cancel_update,run_flatpak_update,run_aur_update,get_pkg_mgr,has_flatpak,logout_session,
+            check_system_updates,check_aur_updates,check_flatpak_updates,run_system_update,run_pacman_update_silent,preparar_actualizacion_offline,get_update_progress,cancel_update,run_flatpak_update,run_aur_update,get_pkg_mgr,has_flatpak,logout_session,
             get_app_power_usage,get_sddm_themes,set_sddm_theme,get_sddm_config,set_sddm_config,
             sddm_accent_from_image,sddm_clock_adapt,sddm_clock_depth,list_login_users,preview_sddm,
             is_sddm_theme_installed,install_sddm_theme,uninstall_sddm_theme,
@@ -5905,7 +5980,7 @@ fn main() {
             get_autostart_bookos,toggle_autostart_bookos,get_autostart_apps,toggle_autostart_app,export_settings,import_settings,
             change_password,set_avatar,create_user,delete_user,get_autologin_status,set_autologin,
             system_settings::forget_wifi,system_settings::set_wifi_autoconnect,system_settings::get_wifi_details,system_settings::get_ethernet_status,system_settings::get_ethernet_details,system_settings::get_wifi_password,
-            wallpaper_preview::wallpaper_preview,wallpaper_preview::wallpaper_size,get_wallpapers,add_wallpapers,get_current_wallpaper,set_wallpaper,set_wallpaper_encaje,
+            wallpaper_preview::wallpaper_preview,wallpaper_preview::wallpaper_size,get_wallpapers,add_wallpapers,remove_wallpaper,get_current_wallpaper,set_wallpaper,set_wallpaper_encaje,
             refresh_weather_cache,refresh_devices_cache,
             dynamic_color_seeds,dynamic_color_preview,dynamic_color_apply,sync_desktop_accent,
             dynamic_color_state,dynamic_color_set_enabled,dynamic_color_set_lockscreen,
@@ -5976,7 +6051,31 @@ fn get_available_themes()->String {
 
 #[cfg(test)]
 mod pruebas_fondo {
-    use super::{encaje_de_fondo, fondo_efectivo, pareja_de_fondo};
+    use super::{carpetas_fondos_bookos, encaje_de_fondo, fondo_efectivo, listar_coleccion_bookos, pareja_de_fondo};
+
+    #[test]
+    fn las_colecciones_van_de_la_mas_nueva_a_la_antigua() {
+        let mut fondos = Vec::new();
+        for carpetas in carpetas_fondos_bookos() {
+            listar_coleccion_bookos(carpetas.each_ref().map(String::as_str), &mut fondos);
+        }
+        // 4 de la 0.7 (Albera) y 5 de la 0.6, en ese orden.
+        assert_eq!(fondos.len(), 9);
+        assert!(fondos[..4].iter().all(|f| f.contains("Wallpapers-0.7")));
+        assert!(fondos[4..].iter().all(|f| f.contains("Wallpapers-0.6")));
+        // La 0.6 trae SVG y se usa ese; la 0.7 no trae y queda el ráster.
+        assert!(fondos[4..].iter().all(|f| f.contains(".svg\"")));
+        assert!(fondos[..4].iter().all(|f| !f.contains(".svg")));
+        for fondo in fondos {
+            let ficha: serde_json::Value = serde_json::from_str(&fondo).expect("JSON de la ficha del fondo");
+            let claro = ficha["path"].as_str().expect("ruta clara en la ficha");
+            let oscuro = ficha["dark"].as_str().expect("ruta oscura en la ficha");
+            assert_eq!(ficha["origen"], "bookos");
+            assert_eq!(pareja_de_fondo(oscuro), Some((claro.to_owned(), oscuro.to_owned())));
+            let ajustes = serde_json::json!({"FondoEncajes": { (claro): "centrar" }});
+            assert_eq!(encaje_de_fondo(&ajustes, oscuro), "rellenar");
+        }
+    }
 
     /// Cada fondo propio recuerda el suyo; los de BookOS rellenan aunque el
     /// fichero diga otra cosa.

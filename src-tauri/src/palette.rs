@@ -297,35 +297,89 @@ pub fn json(seed: &str, style: Style, s: &Scheme) -> String {
 
 // ── Semillas del fondo de pantalla ───────────────────────────────────────
 
+fn magick_bin() -> &'static str {
+    static BIN: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    BIN.get_or_init(|| {
+        if std::process::Command::new("magick").arg("-version").output().is_ok() {
+            "magick"
+        } else {
+            "convert"
+        }
+    })
+}
+
 pub fn seeds_from_image(path: &str) -> Result<Vec<String>, String> {
-    use std::process::Command;
-    let magick = if Command::new("magick").arg("-version").output().is_ok() {
-        "magick"
-    } else {
-        "convert"
-    };
-    let out = Command::new(magick)
-        // `[0]` evita decodificar todos los fotogramas de un fondo animado.
-        .args([
-            &format!("{path}[0]"),
-            "-resize",
-            "160x160!",
-            "-colorspace",
-            "sRGB",
-            "-colors",
-            "48",
-            "-depth",
-            "8",
-            "-format",
-            "%c",
-            "histogram:info:",
-        ])
+    use std::{path::Path, process::Command};
+    let p = Path::new(path);
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let mut args: Vec<String> = vec!["-limit".into(), "thread".into(), "1".into()];
+    if ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg") {
+        args.extend(["-define".into(), "jpeg:size=320x320".into()]);
+    } else if ext.eq_ignore_ascii_case("svg") {
+        if let Some(density) = crate::wallpaper_preview::svg_density_for(p, 320) {
+            args.extend(["-density".into(), density]);
+        }
+    }
+    args.extend([
+        format!("{path}[0]"),
+        "-resize".into(),
+        "160x160!".into(),
+        "-colorspace".into(),
+        "sRGB".into(),
+        "-colors".into(),
+        "48".into(),
+        "-depth".into(),
+        "8".into(),
+        "-format".into(),
+        "%c".into(),
+        "histogram:info:".into(),
+    ]);
+    let out = Command::new(magick_bin())
+        .args(&args)
         .output()
         .map_err(|e| format!("ImageMagick no disponible: {}", e))?;
     if !out.status.success() {
         return Err("ImageMagick falló al leer la imagen".into());
     }
     semillas_del_histograma(&String::from_utf8_lossy(&out.stdout))
+}
+
+pub fn seeds_from_image_cached(path: &str) -> Result<Vec<String>, String> {
+    use std::{
+        collections::HashMap,
+        path::PathBuf,
+        sync::{Mutex, OnceLock},
+        time::SystemTime,
+    };
+    type SeedKey = (PathBuf, u64, SystemTime);
+    static CACHE: OnceLock<Mutex<HashMap<SeedKey, Vec<String>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+
+    let key = (|| -> Option<SeedKey> {
+        let canon = std::fs::canonicalize(path).ok()?;
+        let meta = std::fs::metadata(&canon).ok()?;
+        let modified = meta.modified().ok()?;
+        Some((canon, meta.len(), modified))
+    })();
+
+    if let Some(ref k) = key {
+        if let Ok(map) = cache.lock() {
+            if let Some(hit) = map.get(k) {
+                return Ok(hit.clone());
+            }
+        }
+    }
+
+    let seeds = seeds_from_image(path)?;
+    if let Some(k) = key {
+        if let Ok(mut map) = cache.lock() {
+            if map.len() >= 32 {
+                map.clear();
+            }
+            map.insert(k, seeds.clone());
+        }
+    }
+    Ok(seeds)
 }
 
 fn semillas_del_histograma(texto: &str) -> Result<Vec<String>, String> {

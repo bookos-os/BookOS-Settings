@@ -247,6 +247,32 @@ export async function appearance(c,icons){
     const variante=oscuro?'dark':'light',ls=(k,def)=>parseInt(localStorage.getItem(`bookos_tint_${variante}_${k}`)||def,10);
     const tono=ls('hue',210),fuerza=ls('strength',oscuro?70:45);
     const icono=(fondoFicha,glifo,trazo)=>`<span class="ap-icono" style="background:${fondoFicha}"><span class="ap-glifo" style="background:${glifo};color:${trazo}">${terminal}</span></span>`;
+    const segMaterial=[['opaco','Opaco'],['cristal','Cristal']].map(([v,t])=>`<button type="button" class="bk-seg-btn${v===d.superficies?' active':''}" data-material="${v}" aria-pressed="${v===d.superficies}">${esc(_tr(t))}</button>`).join('');
+    const cristalDisponible=()=>d.efectos!=='reducidos'&&!d.alto_contraste&&!d.bajo_consumo;
+    const vistaOscura=modo=>{
+        if(modo==='claro'||modo==='oscuro')return modo==='oscuro';
+        const minutos=hora=>{
+            const [h,m]=String(hora??'').split(':').map(Number);
+            return h*60+m;
+        };
+        const desde=minutos(d.tema_claro_desde),hasta=minutos(d.tema_oscuro_desde);
+        if(!Number.isFinite(desde)||!Number.isFinite(hasta))return oscuro;
+        const ahora=new Date(),min=ahora.getHours()*60+ahora.getMinutes();
+        return desde===hasta||!(desde<hasta?min>=desde&&min<hasta:min>=desde||min<hasta);
+    };
+    const cristalActivo=()=>d.superficies==='cristal'&&cristalDisponible();
+    const puedeAjustar=Number.isInteger(d.cristal_transparencia);
+    const opacidades=(modo,nivel)=>{
+        const oscuro=vistaOscura(modo), fraccion=nivel/50;
+        const opacidad=(media,minima)=>fraccion<=1?1+(media-1)*fraccion:media+(minima-media)*(fraccion-1);
+        return {
+            '--material-barra':opacidad(0.64,0.48),
+            '--material-dock':opacidad(oscuro?0.72:0.74,0.50),
+            '--material-aviso':opacidad(0.76,0.75),
+        };
+    };
+    const nivelInicial=puedeAjustar?d.cristal_transparencia:50;
+    const opacidadInicial=Object.entries(opacidades(d.tema,nivelInicial)).map(([k,v])=>`${k}:${v}`).join(';');
     const horas=`<div class="ap-horas"${d.tema==='automatico'?'':' hidden'}>
         ${renderRowItem('Tema claro desde','',`<input class="bk-time" data-config="tema_claro_desde" type="time" value="${esc(d.tema_claro_desde)}">`)}
         ${renderRowItem('Tema oscuro desde','',`<input class="bk-time" data-config="tema_oscuro_desde" type="time" value="${esc(d.tema_oscuro_desde)}">`)}
@@ -260,6 +286,30 @@ export async function appearance(c,icons){
                 ${opcion('tema','automatico','Automático',d.tema,`<span class="ap-mini auto"><span class="ap-capa claro">${ventana}</span><span class="ap-capa oscuro">${ventana}</span></span>`)}
             </div>
             ${horas}
+            ${d.superficies!==undefined?`
+                <div class="theme-block-divider"></div>
+                ${renderRowItem('Material del sistema','',`<div class="bk-seg" role="group" aria-label="${esc(_tr('Material del sistema'))}">${segMaterial}</div>`)}
+                <div class="ap-material-vista ${vistaOscura(d.tema)?'oscuro':'claro'} ${cristalActivo()?'cristal':'solido'}" style="${opacidadInicial}" data-vista-material aria-hidden="true">
+                    <div class="ap-material-barra">
+                        <span class="ap-material-escritorio"><b></b><b></b>${esc(d.nombres_escritorios?.[0]||_tr('Escritorio'))}</span>
+                        <span class="ap-material-estado">${ICONO_WIDGET.red}${ICONO_WIDGET.control}</span>
+                    </div>
+                    <div class="ap-material-aviso"><strong>${esc(_tr('Notificaciones'))}</strong><span>${esc(_tr('Este es un aviso de prueba de Ajustes.'))}</span></div>
+                    <div class="ap-material-dock">
+                        ${['launchpad','bookos-explorer','bookos-player','bookos-settings'].map(icono=>`<img src="./assets/apps/${icono}.svg" alt="">`).join('')}
+                    </div>
+                </div>
+                <div class="ap-material-control bk-slider-row">
+                    <div class="detail-texts">
+                        <label for="ap-cristal-transparencia" class="dt">${esc(_tr('Transparencia del cristal'))}</label>
+                        <output id="ap-valor-transparencia" for="ap-cristal-transparencia" class="ds">${nivelInicial} %</output>
+                    </div>
+                    <input id="ap-cristal-transparencia" type="range" class="bk-range" min="0" max="100" step="1" value="${nivelInicial}"${puedeAjustar&&cristalActivo()?'':' disabled'}>
+                    <div class="ap-material-extremos" aria-hidden="true"><span>${esc(_tr('Más opaco'))}</span><span>${esc(_tr('Más translúcido'))}</span></div>
+                </div>
+                ${!puedeAjustar?`<p class="ds ap-nota">${esc(_tr('La sesión de BookOS debe actualizarse para ajustar la transparencia.'))}</p>`:''}
+                ${!cristalDisponible()?`<p class="ds ap-nota">${esc(_tr('El material se muestra opaco con efectos reducidos, alto contraste o bajo consumo.'))}</p>`:''}
+            `:''}
         </div>
         ${renderSection('Color e iconos')}
         <div class="theme-block">
@@ -279,14 +329,71 @@ export async function appearance(c,icons){
         </div>
     </div>`;
 
-    elegir(c,d,'tema','tema',v=>{c.querySelector('.ap-horas').hidden=v!=='automatico';});
+    const vistaMaterial=c.querySelector('[data-vista-material]');
+    const transparencia=c.querySelector('#ap-cristal-transparencia');
+    const valorTransparencia=c.querySelector('#ap-valor-transparencia');
+    let guardandoTransparencia=false;
+    const pintarTransparencia=(modo,nivel)=>{
+        for(const [clave,valor] of Object.entries(opacidades(modo,nivel)))vistaMaterial.style.setProperty(clave,valor);
+        if(!transparencia)return;
+        fillRange(transparencia);
+        valorTransparencia.value=`${nivel} %`;
+    };
+    const actualizarMaterial=modo=>{
+        if(!vistaMaterial)return;
+        const oscuro=vistaOscura(modo),cristal=cristalActivo();
+        vistaMaterial.classList.toggle('oscuro',oscuro);
+        vistaMaterial.classList.toggle('claro',!oscuro);
+        vistaMaterial.classList.toggle('cristal',cristal);
+        vistaMaterial.classList.toggle('solido',!cristal);
+        if(transparencia)transparencia.disabled=!puedeAjustar||guardandoTransparencia||!cristal;
+        pintarTransparencia(modo,Number(transparencia?.value??50));
+    };
+    elegir(c,d,'tema','tema',v=>{
+        c.querySelector('.ap-horas').hidden=v!=='automatico';
+        actualizarMaterial(v);
+    });
+    const botonesMaterial=c.querySelectorAll('[data-material]');
+    botonesMaterial.forEach(btn=>btn.addEventListener('click',async()=>{
+        const v=btn.dataset.material;
+        if(v===d.superficies)return;
+        botonesMaterial.forEach(b=>{b.disabled=true;});
+        try{
+            await save({superficies:v});
+            d.superficies=v;
+            botonesMaterial.forEach(b=>{
+                const on=b===btn;
+                b.classList.toggle('active',on);
+                b.setAttribute('aria-pressed',String(on));
+            });
+            actualizarMaterial(d.tema);
+        }catch(err){toast(String(err),'❌');}
+        finally{botonesMaterial.forEach(b=>{b.disabled=false;});}
+    }));
+    actualizarMaterial(d.tema);
+    transparencia?.addEventListener('input',()=>pintarTransparencia(d.tema,Number(transparencia.value)));
+    transparencia?.addEventListener('change',async()=>{
+        const valor=Number(transparencia.value);
+        if(valor===d.cristal_transparencia)return;
+        guardandoTransparencia=true;
+        transparencia.disabled=true;
+        try{await guardar(d,'cristal_transparencia',valor);}
+        catch(err){
+            transparencia.value=d.cristal_transparencia;
+            pintarTransparencia(d.tema,d.cristal_transparencia);
+            toast(String(err),'❌');
+        }finally{
+            guardandoTransparencia=false;
+            transparencia.disabled=!cristalActivo();
+        }
+    });
     elegir(c,d,'acento','acento',v=>{
         c.querySelector('.ap').style.setProperty('--ap-acento',color(v));
         c.querySelector('#ap-acento-nombre').textContent=nombreAcento(v);
     });
     c.querySelectorAll('.bk-time').forEach(el=>el.addEventListener('change',async()=>{
         const clave=el.dataset.config;
-        try{await guardar(d,clave,el.value);}
+        try{await guardar(d,clave,el.value);actualizarMaterial(d.tema);}
         catch(e){el.value=d[clave];toast(String(e),'❌');}
     }));
     let iconoActual=iconos;
@@ -466,27 +573,57 @@ export async function screensaver(c){
 
 // Medidas en píxeles lógicos de bloqueo.rs. La maqueta las pasa a `cqh` con el
 // alto lógico de la pantalla, así guarda la proporción real a cualquier tamaño.
-const LK={fecha:22,nombre:20,campoAncho:312,campoAlto:44,mediosAncho:372,mediosAlto:102,mediosArte:78,energia:44,margenEnergia:28,
+const LK={fecha:22,nombre:20,campoAncho:312,campoAlto:44,mediosAncho:372,mediosAlto:204,mediosArte:96,energia:32,margenEnergia:22,
     // Lo que mide el bloque de acceso bajo el avatar; con ello calcula bloqueo.rs
     // el piso de la tarjeta multimedia (`medios_y_asentada`).
     bajoAvatar:12+24+16+44+10+20+16+24};
 // Los valores por defecto y los límites, de config.rs y ajustes.rs. Fuera de los
 // límites el compositor rechaza la configuración entera.
-const LK_DEF={bloqueo_reloj_y:.08,bloqueo_acceso_y:.36,bloqueo_medios_y:.68,bloqueo_reloj_tamano:144,bloqueo_avatar_tamano:132,bloqueo_reloj_fuente:'moderna',bloqueo_reloj_grosor:400};
+const LK_DEF={bloqueo_avatar_x:.5,bloqueo_nombre_x:.5,bloqueo_campo_x:.5,bloqueo_medios_x:.05,bloqueo_avatar_dy:0,bloqueo_nombre_dy:0,bloqueo_campo_dy:0,bloqueo_reloj_x:.05,bloqueo_reloj_y:.08,bloqueo_acceso_y:.7,bloqueo_medios_y:.38,bloqueo_reloj_tamano:144,bloqueo_avatar_tamano:64,bloqueo_reloj_fuente:'moderna',bloqueo_reloj_grosor:400,bloqueo_reloj_formato:'24h',bloqueo_reloj_diseno:'linea',bloqueo_reloj_color:'blanco'};
 // Los estilos de reloj de config.rs (`FuenteReloj`). Cuáles se pueden elegir lo
 // dice el compositor en `bloqueo_reloj_fuentes`: solo los que tienen la fuente
 // instalada, mirado en la misma base de fuentes con la que dibuja el bloqueo.
-const LK_ESTILOS={moderna:'Moderna',neutra:'Neutra',redondeada:'Redondeada',clasica:'Clásica',display:'Display',mono:'Mono'};
+const LK_ESTILOS={moderna:'Moderna',neutra:'Neutra',redondeada:'Redondeada',clasica:'Clásica',display:'Display',mono:'Mono',elegante:'Editorial',geometrica:'Geométrica',humanista:'Humanista',terminal:'Terminal',estrecha:'Estrecha',tecnica:'Técnica'};
 const lkFamilia=(d,nombre=d.bloqueo_reloj_fuente)=>(d.bloqueo_reloj_fuentes||[]).find(f=>f.nombre===nombre)?.familia||'';
 // La fecha va en Medium, como en bloqueo.rs: no sigue al grosor de la hora.
 const lkLetra=(d,peso)=>{const f=lkFamilia(d);return `${f?`font-family:'${f}';`:''}font-weight:${peso}`;};
-const LK_LIM={bloqueo_reloj_y:[.02,.4],bloqueo_acceso_y:[.18,.72],bloqueo_medios_y:[.42,.88],bloqueo_reloj_tamano:[72,220],bloqueo_avatar_tamano:[64,220]};
+const LK_LIM={bloqueo_avatar_x:[0,1],bloqueo_nombre_x:[0,1],bloqueo_campo_x:[0,1],bloqueo_medios_x:[0,1],bloqueo_avatar_dy:[-.8,.8],bloqueo_nombre_dy:[-.8,.8],bloqueo_campo_dy:[-.8,.8],bloqueo_reloj_x:[0,1],bloqueo_reloj_y:[.02,.4],bloqueo_acceso_y:[.18,.72],bloqueo_medios_y:[.1,.88],bloqueo_reloj_tamano:[72,220],bloqueo_avatar_tamano:[64,220]};
 const lkLimitar=(k,v)=>Math.min(LK_LIM[k][1],Math.max(LK_LIM[k][0],v));
+// Como bloqueo.rs desde la 0.2.4: el bloque del reloj se alinea hacia el lado al que se lleva.
+const lkAlinear=d=>(d.bloqueo_reloj_x??.5)<.34?'left':(d.bloqueo_reloj_x??.5)>.66?'right':'center';
+// Estilos completos del reloj: fijan fuente, tamaño, grosor y diseño a la vez.
+// Apilado va a 144 porque bloqueo.rs lo escala a 0,72 (104 por renglón).
+const LK_PRESETS=[
+    ['sobrio','Sobrio',{bloqueo_reloj_fuente:'moderna',bloqueo_reloj_tamano:104,bloqueo_reloj_grosor:600,bloqueo_reloj_diseno:'linea'}],
+    ['amplio','Amplio',{bloqueo_reloj_fuente:'moderna',bloqueo_reloj_tamano:148,bloqueo_reloj_grosor:500,bloqueo_reloj_diseno:'linea'}],
+    ['editorial','Editorial',{bloqueo_reloj_fuente:'clasica',bloqueo_reloj_tamano:118,bloqueo_reloj_grosor:500,bloqueo_reloj_diseno:'linea'}],
+    ['apilado','Apilado',{bloqueo_reloj_fuente:'moderna',bloqueo_reloj_tamano:144,bloqueo_reloj_grosor:600,bloqueo_reloj_diseno:'apilado'}],
+    ['mono','Mono',{bloqueo_reloj_fuente:'mono',bloqueo_reloj_tamano:96,bloqueo_reloj_grosor:500,bloqueo_reloj_diseno:'linea'}],
+];
+const lkEscala=d=>({linea:1,apilado:.72,texto:.32,digital:1,compacto:.72}[d.bloqueo_reloj_diseno]??1);
+const lkAltoReloj=d=>d.bloqueo_reloj_tamano*1.3*((['apilado','texto'].includes(d.bloqueo_reloj_diseno)?2:1)*lkEscala(d)+(d.bloqueo_reloj_formato==='12h'?.18:0))+(d.bloqueo_fecha!==false?LK.fecha*1.3:0);
+function lkNumero(n,es){
+    const cortos=es?['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve']:['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+    if(cortos[n])return cortos[n];
+    const decenas=es?['','','veinte','treinta','cuarenta','cincuenta']:['','','twenty','thirty','forty','fifty'];
+    return decenas[Math.floor(n/10)]+(n%10?(es?' y ':'-')+cortos[n%10]:'');
+}
+function lkHora(d,hoy){
+    const h=hoy.getHours(),m=hoy.getMinutes(),doce=d.bloqueo_reloj_formato==='12h',horas=doce?(h%12||12):h;
+    const es=getLang().startsWith('es'),dos=n=>String(n).padStart(2,'0');
+    let lineas;
+    if(d.bloqueo_reloj_diseno==='apilado')lineas=[dos(horas),dos(m)];
+    else if(d.bloqueo_reloj_diseno==='digital')lineas=[`${dos(horas)} · ${dos(m)}`];
+    else if(d.bloqueo_reloj_diseno==='compacto')lineas=[`${horas}:${dos(m)}`];
+    else if(d.bloqueo_reloj_diseno==='texto')lineas=[es&&horas===1?'una':lkNumero(horas,es),es?(m?'y '+lkNumero(m,true):'en punto'):(m?lkNumero(m,false):'o’clock')];
+    else lineas=[`${doce?horas:dos(horas)}:${dos(m)}`];
+    return {lineas,periodo:doce?(h<12?'AM':'PM'):''};
+}
 /// Cuántos píxeles lógicos se mete el reloj en el bloque de acceso (0 si no).
 /// bloqueo.rs no lo impide —solo pone un piso a la música—, así que lo frena el
 /// editor. Las líneas miden 1,3 veces la letra, el alto de línea de iced.
 function lkSolape(d,alto){
-    const finReloj=d.bloqueo_reloj_y*alto+d.bloqueo_reloj_tamano*1.3+(d.bloqueo_fecha!==false?LK.fecha*1.3:0);
+    const finReloj=d.bloqueo_reloj_y*alto+lkAltoReloj(d);
     return Math.max(0,finReloj+8-d.bloqueo_acceso_y*alto);
 }
 /// El valor más cercano a `v` que no empeora el solape: si ya venía solapado de
@@ -494,6 +631,21 @@ function lkSolape(d,alto){
 /// rechazando: un arrastre rápido salta muchos píxeles por evento, y rechazarlo
 /// entero dejaba la pieza lejos del tope en vez de pegada a él.
 function lkAjustar(d,clave,v,alto){
+    if(clave==='bloqueo_medios_y'){
+        // Como bloqueo.rs desde la 0.2.4: solo hay piso si la música comparte
+        // columna con el acceso (medido en un ancho de 1280).
+        const m0=(1280-LK.mediosAncho)*d.bloqueo_medios_x,a0=(1280-LK.campoAncho)*d.bloqueo_avatar_x;
+        const junto=m0<a0+LK.campoAncho&&a0<m0+LK.mediosAncho;
+        const piso=junto?(d.bloqueo_acceso_y*alto+d.bloqueo_avatar_tamano+LK.bajoAvatar)/alto:.1;
+        return Math.max(piso,Math.min(v,(alto-LK.mediosAlto-40)/alto));
+    }
+    if(clave.endsWith('_dy')){
+        const avatar=clave==='bloqueo_avatar_dy',nombre=clave==='bloqueo_nombre_dy';
+        const base=d.bloqueo_acceso_y*alto+(avatar?0:d.bloqueo_avatar_tamano+(nombre?12:(d.bloqueo_nombre!==false?36:0)+16));
+        const tam=avatar?d.bloqueo_avatar_tamano+LK.bajoAvatar:(nombre?26:LK.campoAlto+90);
+        return Math.max(-base/alto,Math.min(v,(alto-base-tam)/alto));
+    }
+    if(clave.endsWith('_x'))return v;
     const vale=x=>lkSolape({...d,[clave]:x},alto)<=lkSolape(d,alto);
     if(vale(v))return v;
     let bien=d[clave],mal=v;
@@ -505,17 +657,19 @@ function lkAjustar(d,clave,v,alto){
 // Las piezas que se pueden tocar: qué clave mueven, cuál las redimensiona y
 // cuál las enseña u oculta.
 const LK_PIEZAS={
-    reloj:{nombre:'Reloj',y:'bloqueo_reloj_y',tam:'bloqueo_reloj_tamano',ver:[['bloqueo_fecha','Fecha']]},
-    acceso:{nombre:'Usuario',y:'bloqueo_acceso_y',tam:'bloqueo_avatar_tamano',ver:[['bloqueo_nombre','Nombre de usuario']]},
-    medios:{nombre:'Controles multimedia',y:'bloqueo_medios_y',ver:[['bloqueo_medios','Mostrar']]},
+    reloj:{nombre:'Reloj',x:'bloqueo_reloj_x',y:'bloqueo_reloj_y',tam:'bloqueo_reloj_tamano',ver:[['bloqueo_fecha','Fecha']]},
+    acceso:{nombre:'Usuario y acceso',x:'bloqueo_avatar_x',y:'bloqueo_avatar_dy',tam:'bloqueo_avatar_tamano',ver:[['bloqueo_nombre','Nombre de usuario']]},
+    medios:{nombre:'Controles multimedia',x:'bloqueo_medios_x',y:'bloqueo_medios_y',ver:[['bloqueo_medios','Mostrar']]},
     energia:{nombre:'Botón de apagado',ver:[['bloqueo_energia','Mostrar']],tip:'Apagar, reiniciar o suspender sin desbloquear'},
 };
 
 /// La pantalla de bloqueo dibujada en HTML con la configuración `d`. La misma
 /// para la portada y para el editor: en el editor las piezas se pueden tocar y
 /// las ocultas salen en fantasma para poder volver a encenderlas.
-function lkMaqueta(d,{ancho,alto,fondo,usuario,editable=false,sel=''}){
+function lkMaqueta(d,{ancho,alto,fondo,usuario,bateria,editable=false,sel=''}){
     const q=px=>`${(px/alto*100).toFixed(3)}cqh`;
+    const rgba=c=>`rgba(${c.slice(0,3).map(v=>Math.round(v*255)).join(',')},${c[3]})`;
+    const colores=d.bloqueo_fondo_campo&&d.bloqueo_tinta_campo?`--lk-fondo:${rgba(d.bloqueo_fondo_campo)};--lk-tinta:${rgba(d.bloqueo_tinta_campo)};`:'';
     const ver=k=>d[k]!==false;
     // Todas las piezas marcan la selección con las esquinas; solo las que tienen
     // tamaño las usan además como asas (`data-asa`).
@@ -529,20 +683,21 @@ function lkMaqueta(d,{ancho,alto,fondo,usuario,editable=false,sel=''}){
     const foto=usuario.foto?`<span class="lk-foto" style="width:${q(d.bloqueo_avatar_tamano)};height:${q(d.bloqueo_avatar_tamano)};background-image:url('${esc(usuario.foto)}')"></span>`
         :`<span class="lk-foto" style="width:${q(d.bloqueo_avatar_tamano)};height:${q(d.bloqueo_avatar_tamano)};font-size:${q(d.bloqueo_avatar_tamano*.34)}">${ini}</span>`;
     const hoy=new Date();
-    const hora=hoy.toLocaleTimeString(getLang(),{hour:'2-digit',minute:'2-digit'});
+    const hora=lkHora(d,hoy);
     const fecha=hoy.toLocaleDateString(getLang(),{weekday:'long',day:'numeric',month:'long'});
-    const piso=d.bloqueo_acceso_y*alto+d.bloqueo_avatar_tamano+LK.bajoAvatar;
-    const mediosY=Math.max(d.bloqueo_medios_y*alto,piso);
-    return `<div class="ed-stage lk-stage${editable?' lk-editable':''}" style="aspect-ratio:${ancho}/${alto}">
+    const m0=(1280-LK.mediosAncho)*d.bloqueo_medios_x,a0=(1280-LK.campoAncho)*d.bloqueo_avatar_x;
+    const piso=m0<a0+LK.campoAncho&&a0<m0+LK.mediosAncho?d.bloqueo_acceso_y*alto+d.bloqueo_avatar_tamano+LK.bajoAvatar:0;
+    const mediosY=Math.max(Math.min(d.bloqueo_medios_y*alto,alto-LK.mediosAlto-40),piso);
+    return `<div class="ed-stage lk-stage${d.tema==='claro'?' lk-claro':''}${editable?' lk-editable':''}" style="aspect-ratio:${ancho}/${alto};${colores}">
         ${fondo?`<div class="ed-bg" style="background-image:url('${esc(fondo)}')"></div>`:''}<div class="lk-velo"></div>
-        ${pieza('reloj',`<span class="lk-hora" style="font-size:${q(d.bloqueo_reloj_tamano)};${lkLetra(d,d.bloqueo_reloj_grosor??400)}">${esc(hora)}</span>${ver('bloqueo_fecha')?`<span class="lk-fecha" style="font-size:${q(LK.fecha)};${lkLetra(d,500)}">${esc(fecha)}</span>`:''}`,
-            `top:${d.bloqueo_reloj_y*100}cqh`)}
-        ${pieza('acceso',`${foto}${ver('bloqueo_nombre')?`<span class="lk-nombre" style="font-size:${q(LK.nombre)};margin-top:${q(12)}">${esc(usuario.nombre)}</span>`:''}<span class="lk-campo" style="width:${q(LK.campoAncho)};height:${q(LK.campoAlto)};margin-top:${q(16)}"></span>`,
-            `top:${d.bloqueo_acceso_y*100}cqh`)}
-        ${pieza('medios',`<span class="lk-arte" style="width:${q(LK.mediosArte)};height:${q(LK.mediosArte)}"></span><span class="lk-pista" style="font-size:${q(15)}"><b>${esc(_tr('Canción'))}</b><span>${esc(_tr('Artista'))}</span></span>`,
-            `top:${(mediosY/alto*100).toFixed(3)}cqh;width:${q(LK.mediosAncho)};height:${q(LK.mediosAlto)};padding:0 ${q(12)};gap:${q(14)}`,ver('bloqueo_medios'))}
+        ${pieza('reloj',`${ver('bloqueo_fecha')?`<span class="lk-fecha" style="font-size:${q(LK.fecha)};${lkLetra(d,500)}">${esc(fecha)}</span>`:''}<span class="lk-hora" style="font-size:${q(d.bloqueo_reloj_tamano*lkEscala(d))};${lkLetra(d,d.bloqueo_reloj_grosor??400)}${d.bloqueo_reloj_color==='tono'?';color:var(--lk-tono)':''}">${hora.lineas.map(l=>`<span style="display:block">${esc(l)}</span>`).join('')}</span>${hora.periodo?`<span class="lk-periodo" style="font-size:${q(d.bloqueo_reloj_tamano*.18)}">${hora.periodo}</span>`:''}`,
+            `text-align:${lkAlinear(d)};align-items:${{left:'flex-start',right:'flex-end',center:'center'}[lkAlinear(d)]};top:${d.bloqueo_reloj_y*100}cqh;left:${(d.bloqueo_reloj_x??.5)*100}%;transform:translateX(-${(d.bloqueo_reloj_x??.5)*100}%);width:max-content;max-width:100%;padding-inline:${q(8)};box-sizing:border-box`)}
+        ${pieza('acceso',`${foto}${ver('bloqueo_nombre')?`<span class="lk-nombre" style="font-size:${q(LK.nombre)};margin-top:${q(12)}">${esc(usuario.nombre)}</span>`:''}<span class="lk-campo" style="width:${q(LK.campoAncho)};height:${q(LK.campoAlto)};margin-top:${q(16)};padding:0 ${q(8)} 0 ${q(18)};gap:${q(10)};font-size:${q(16)}"><svg viewBox="0 0 24 24" style="width:${q(14)};height:${q(14)}" fill="currentColor"><path d="M6 10V7a6 6 0 0 1 12 0v3h1v12H5V10zm2 0h8V7a4 4 0 0 0-8 0z"/></svg><span style="opacity:.65">│</span><span class="lk-enviar" style="width:${q(36)};height:${q(36)};font-size:${q(24)}">→</span></span>`,`top:${(d.bloqueo_acceso_y+d.bloqueo_avatar_dy)*100}cqh;left:${d.bloqueo_avatar_x*100}%;transform:translateX(-${d.bloqueo_avatar_x*100}%);width:max-content`)}
+        ${pieza('medios',`<span class="lk-media-cabecera" style="gap:${q(14)}"><span class="lk-arte" style="width:${q(LK.mediosArte)};height:${q(LK.mediosArte)};font-size:${q(40)}">♫</span><span class="lk-pista" style="font-size:${q(15)}"><b>${esc(_tr('Canción'))}</b><span>${esc(_tr('Artista'))}</span></span></span><span class="lk-media-progreso" style="margin-top:${q(12)};height:${q(16)}"><span></span></span><span class="lk-media-mandos" style="height:${q(40)};margin-top:${q(8)};font-size:${q(24)}">‹<b>▶</b>›</span>`,
+            `left:${d.bloqueo_medios_x*100}%;transform:translateX(-${d.bloqueo_medios_x*100}%);top:${(mediosY/alto*100).toFixed(3)}cqh;width:${q(LK.mediosAncho)};height:${q(LK.mediosAlto)};padding:${q(16)}`,ver('bloqueo_medios'))}
+        <span class="lk-estado" style="right:${q(LK.margenEnergia+LK.energia+16)};top:${q(LK.margenEnergia)};height:${q(LK.energia)};font-size:${q(13)};gap:${q(12)}"><span>▰ ${Number.isFinite(parseInt(bateria?.percentage))?parseInt(bateria.percentage)+' %':'—'}</span><svg viewBox="0 0 24 24" style="width:${q(20)};height:${q(20)}" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1"/></svg></span>
         ${pieza('energia',`<span class="lk-boton" style="width:${q(LK.energia)};height:${q(LK.energia)}"><svg viewBox="0 0 24 24" width="45%" height="45%" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></span>`,
-            `left:${q(LK.margenEnergia)};bottom:${q(LK.margenEnergia)}`,ver('bloqueo_energia'))}
+            `left:auto;transform:none;right:${q(LK.margenEnergia)};top:${q(LK.margenEnergia)}`,ver('bloqueo_energia'))}
     </div>`;
 }
 
@@ -553,13 +708,14 @@ const fondoMiniatura=()=>tauriInvoke('get_current_wallpaper').then(r=>JSON.parse
 /// Lo que la maqueta necesita además de la configuración: el alto lógico de la
 /// pantalla, el fondo y quién es el usuario.
 async function lkContexto(){
-    const [outs,fondo,ui]=await Promise.all([
+    const [outs,fondo,ui,bateria]=await Promise.all([
         tauriInvoke('bookos_get_outputs').then(JSON.parse).catch(()=>[]),
         fondoMiniatura(),
         tauriInvoke('get_user_info').then(JSON.parse).catch(()=>({})),
+        tauriInvoke('get_battery_status').then(JSON.parse).catch(()=>null),
     ]);
     const o=outs.find(x=>x.principal&&x.activa)||outs.find(x=>x.activa);
-    return {ancho:o?.logico_ancho||1440,alto:o?.logico_alto||900,fondo,usuario:{nombre:ui.display_name||ui.username||_tr('Usuario'),foto:ui.avatar_data||''}};
+    return {ancho:o?.logico_ancho||1440,alto:o?.logico_alto||900,fondo,bateria,usuario:{nombre:ui.display_name||ui.username||_tr('Usuario'),foto:ui.avatar_data||''}};
 }
 
 export async function lockscreen(c){
@@ -599,8 +755,7 @@ export async function lockscreen(c){
 }
 
 /// El editor: la pantalla de bloqueo en grande y se toca lo que se quiere
-/// cambiar. Arrastrar una pieza la sube o la baja (en bloqueo.rs todo va
-/// centrado: la posición es solo la altura) y tirar de una esquina del reloj o
+/// cambiar. El reloj se mueve en ambos ejes; las demás piezas suben o bajan y tirar de una esquina del reloj o
 /// de la foto cambia su tamaño. Cada gesto se guarda al soltar, como el resto de
 /// Ajustes; el compositor aplica la composición nueva sin reiniciar el bloqueo.
 function lockEditor(c,d,ctx){
@@ -613,10 +768,19 @@ function lockEditor(c,d,ctx){
     };
     const hoja=()=>{
         const p=LK_PIEZAS[sel];
-        if(!p)return renderCard([renderInfoItem('Toca el reloj, el usuario, la música o el botón de apagado','Arrástralos para subirlos o bajarlos. Las esquinas del reloj y de la foto cambian su tamaño.')]);
+        if(!p)return renderCard([renderInfoItem('Toca el reloj, el usuario, la música o el botón de apagado','Arrastra el reloj en horizontal o vertical; el grupo de usuario y la música se mueven en ambos ejes. Las esquinas del reloj y de la foto cambian su tamaño.')]);
         const filas=[];
         // Como en macOS: la hora de muestra dibujada en cada estilo, y el
         // grosor debajo. Solo con un compositor que ya conoce las claves.
+        if(sel==='reloj'&&d.bloqueo_reloj_color!==undefined){
+            const presentes=new Set((d.bloqueo_reloj_fuentes||[]).map(f=>f.nombre));
+            filas.push(`<div class="detail-item"><span class="dt">${esc(_tr('Estilo'))}</span><div class="lk-estilos" role="radiogroup" aria-label="${esc(_tr('Estilo'))}">${LK_PRESETS.filter(([,,v])=>presentes.has(v.bloqueo_reloj_fuente)).map(([id,n,v])=>{
+                const on=Object.entries(v).every(([k,x])=>d[k]===x);
+                const fam=lkFamilia(d,v.bloqueo_reloj_fuente);
+                return `<button type="button" class="lk-estilo${on?' on':''}" role="radio" aria-checked="${on}" data-preset="${id}"><span class="lk-estilo-muestra" style="font-family:'${esc(fam)}';font-weight:${v.bloqueo_reloj_grosor}">${v.bloqueo_reloj_diseno==='apilado'?'12<br>22':'12'}</span><span class="lk-estilo-nombre">${esc(_tr(n))}</span></button>`;
+            }).join('')}</div></div>`,
+            `<div class="detail-item"><span class="dt">${esc(_tr('Color de la hora'))}</span><div class="lk-estilos lk-disenos" role="radiogroup" aria-label="${esc(_tr('Color de la hora'))}">${[['blanco','Blanco'],['tono','Tono']].map(([v,n])=>`<button type="button" class="lk-estilo${d.bloqueo_reloj_color===v?' on':''}" role="radio" aria-checked="${d.bloqueo_reloj_color===v}" data-reloj-clave="bloqueo_reloj_color" data-reloj-valor="${v}"><span class="lk-estilo-muestra" style="${v==='tono'?'color:var(--lk-tono)':''}">12</span><span class="lk-estilo-nombre">${esc(_tr(n))}</span></button>`).join('')}</div></div>`);
+        }
         if(sel==='reloj'&&d.bloqueo_reloj_fuentes?.length){
             const grosor=d.bloqueo_reloj_grosor??400;
             filas.push(`<div class="detail-item"><div class="lk-estilos" role="radiogroup" aria-label="${esc(_tr('Estilo'))}">${d.bloqueo_reloj_fuentes.map(f=>{
@@ -629,6 +793,11 @@ function lockEditor(c,d,ctx){
                 <span class="dt">${_tr('Grosor')}</span>
                 <div class="disp-brillo-ctl"><span class="lk-grosor-a" style="font-weight:100">A</span><input class="bk-range" type="range" id="lk-grosor" min="100" max="900" step="100" value="${grosor}" aria-label="${esc(_tr('Grosor'))}"><span class="lk-grosor-a" style="font-weight:900">A</span></div>
             </div>`);
+        }
+        if(sel==='reloj'&&d.bloqueo_reloj_diseno!==undefined){
+            const opciones=(clave,titulo,lista)=>`<div class="detail-item"><span class="dt">${esc(_tr(titulo))}</span><div class="lk-estilos lk-disenos" role="radiogroup" aria-label="${esc(_tr(titulo))}">${lista.map(([v,n,muestra])=>`<button type="button" class="lk-estilo${d[clave]===v?' on':''}" role="radio" aria-checked="${d[clave]===v}" data-reloj-clave="${clave}" data-reloj-valor="${v}"><span class="lk-estilo-muestra" >${muestra}</span><span class="lk-estilo-nombre">${esc(_tr(n))}</span></button>`).join('')}</div></div>`;
+            filas.push(opciones('bloqueo_reloj_diseno','Diseño',[['linea','En línea','06:36'],['apilado','Horas y minutos','06<br>36'],['texto','Con palabras','<small>seis<br>y treinta y seis</small>'],['digital','Digital','06 · 36'],['compacto','Compacto','6:36']]),
+                opciones('bloqueo_reloj_formato','Formato',[['24h','24 horas','18:36'],['12h','12 horas','6:36 PM']]));
         }
         filas.push(...p.ver.map(([k,label])=>renderRowItem(label,'',renderToggle('lk-'+k,d[k]!==false))));
         if(p.y||p.tam)filas.push(`<div class="detail-item detail-item-row"><span class="ds">${esc(_tr(p.tam?'Arrastra para moverlo; las esquinas cambian el tamaño':'Arrastra para moverlo'))}</span><button type="button" class="btn btn-secondary" id="lk-restablecer">${_tr('Restablecer')}</button></div>`);
@@ -656,7 +825,9 @@ function lockEditor(c,d,ctx){
                 const asa=e.target.closest('[data-asa]')?.dataset.asa;
                 const clave=asa?p.tam:p.y;
                 if(!clave)return;
-                const altoStage=stage.getBoundingClientRect().height;
+                const rectStage=stage.getBoundingClientRect(),altoStage=rectStage.height;
+                const claveX=!asa&&p.x&&Number.isFinite(d[p.x])?p.x:null;
+                const x0=e.clientX,vx0=claveX?d[claveX]:0;
                 const y0=e.clientY,v0=d[clave];
                 // Las esquinas de arriba crecen hacia arriba y las de abajo hacia
                 // abajo, como al redimensionar cualquier cosa.
@@ -666,8 +837,10 @@ function lockEditor(c,d,ctx){
                     const dy=(ev.clientY-y0)/altoStage;
                     v=lkLimitar(clave,asa?Math.round(v0+signo*dy*ctx.alto):Math.round((v0+dy)*1000)/1000);
                     v=lkAjustar(d,clave,v,ctx.alto);
-                    if(v===d[clave])return;
+                    const vx=claveX?lkLimitar(claveX,Math.round((vx0+(ev.clientX-x0)/rectStage.width)*1000)/1000):vx0;
+                    if(v===d[clave]&&(!claveX||vx===d[claveX]))return;
                     d[clave]=v;
+                    if(claveX)d[claveX]=vx;
                     const nuevo=document.createElement('div');
                     nuevo.innerHTML=lkMaqueta(d,{...ctx,editable:true,sel});
                     // Solo se cambia el estilo de cada pieza: rehacer el DOM a
@@ -681,7 +854,10 @@ function lockEditor(c,d,ctx){
                 const soltar=()=>{
                     pieza.removeEventListener('pointermove',mover);
                     stage.classList.remove('dragging');
-                    if(v!==v0){d[clave]=v0;guardar({[clave]:v});}
+                    const cambios={};
+                    if(v!==v0){cambios[clave]=v;d[clave]=v0;}
+                    if(claveX&&d[claveX]!==vx0){cambios[claveX]=d[claveX];d[claveX]=vx0;}
+                    if(Object.keys(cambios).length)guardar(cambios);
                 };
                 pieza.setPointerCapture(e.pointerId);
                 stage.classList.add('dragging');
@@ -692,11 +868,12 @@ function lockEditor(c,d,ctx){
             // Teclado: flechas para subir y bajar, Mayús+flechas para el tamaño.
             el.addEventListener('keydown',async e=>{
                 if(e.key==='Enter'||e.key===' '){e.preventDefault();sel=id;pintar();c.querySelector(`[data-pieza="${id}"]`).focus();return;}
-                if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
-                const clave=e.shiftKey?p.tam:p.y;
-                if(!clave)return;
+                if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+                const horizontal=e.key==='ArrowLeft'||e.key==='ArrowRight';
+                const clave=horizontal?p.x:(e.shiftKey?p.tam:p.y);
+                if(!clave||d[clave]===undefined)return;
                 e.preventDefault();
-                const paso=(e.key==='ArrowUp'?-1:1)*(e.shiftKey?-4:.01);
+                const paso=horizontal?(e.key==='ArrowLeft'?-.01:.01):(e.key==='ArrowUp'?-1:1)*(e.shiftKey?-4:.01);
                 const v=lkAjustar(d,clave,lkLimitar(clave,Math.round((d[clave]+paso)*1000)/1000),ctx.alto);
                 if(v===d[clave])return;
                 sel=id;await guardar({[clave]:v});pintar();
@@ -704,6 +881,18 @@ function lockEditor(c,d,ctx){
             });
         });
         LK_PIEZAS[sel]?.ver.forEach(([k])=>setupToggle('lk-'+k,async v=>{await guardar({[k]:v});pintar();}));
+        c.querySelectorAll('[data-reloj-clave]').forEach(b=>b.addEventListener('click',async()=>{
+            const cambios={[b.dataset.relojClave]:b.dataset.relojValor};
+            const propuesto={...d,...cambios},fecha=propuesto.bloqueo_fecha!==false?LK.fecha*1.3:0;
+            const disponible=(d.bloqueo_acceso_y-d.bloqueo_reloj_y)*ctx.alto-8-fecha;
+            const factor=(lkAltoReloj(propuesto)-fecha)/propuesto.bloqueo_reloj_tamano;
+            if(lkAltoReloj(propuesto)>disponible+fecha)cambios.bloqueo_reloj_tamano=lkLimitar('bloqueo_reloj_tamano',Math.floor(disponible/factor));
+            await guardar(cambios);pintar();
+        }));
+        c.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',async()=>{
+            const [,,v]=LK_PRESETS.find(([id])=>id===b.dataset.preset);
+            await guardar({...v});pintar();
+        }));
         c.querySelectorAll('[data-estilo]').forEach(b=>b.addEventListener('click',async()=>{
             if(b.dataset.estilo===d.bloqueo_reloj_fuente)return;
             await guardar({bloqueo_reloj_fuente:b.dataset.estilo});
@@ -722,8 +911,10 @@ function lockEditor(c,d,ctx){
         }
         c.querySelector('#lk-restablecer')?.addEventListener('click',async()=>{
             const p=LK_PIEZAS[sel];
-            const claves=[p.y,p.tam];
+            const claves=[p.x,p.y,p.tam];
             if(sel==='reloj'&&d.bloqueo_reloj_fuentes)claves.push('bloqueo_reloj_fuente','bloqueo_reloj_grosor');
+            if(sel==='reloj'&&d.bloqueo_reloj_diseno!==undefined)claves.push('bloqueo_reloj_diseno','bloqueo_reloj_formato');
+            if(sel==='reloj'&&d.bloqueo_reloj_color!==undefined)claves.push('bloqueo_reloj_color');
             await guardar(Object.fromEntries(claves.filter(Boolean).map(k=>[k,LK_DEF[k]])));
             pintar();
         });
@@ -851,7 +1042,7 @@ export async function keyboard(c){
 }
 // Un escritorio en miniatura con panel, ventana y dock: lo comparten las
 // fichas de minimizar y las de cada escritorio.
-const escritorioMini=(clase,conVentana=true)=>`<span class="ap-mini ${clase}"><span class="ap-panel"></span>${conVentana?ventana:''}<span class="ap-dock"><i></i><i></i><i></i><i></i></span></span>`;
+const escritorioMini=(clase,conVentana=true,materialVariable=false)=>`<span class="ap-mini ${clase}"${materialVariable?' data-vista-material':''}><span class="ap-panel"></span>${conVentana?ventana:''}<span class="ap-dock"><i></i><i></i><i></i><i></i></span></span>`;
 // Solo lo que el escritorio cumple de verdad. El servidor de avisos
 // (bookos-comp/src/notificaciones.rs) no tiene ajustes por aplicación, ni
 // sonido, ni avisos en la pantalla de bloqueo: copiar esas filas de macOS
@@ -904,22 +1095,26 @@ export async function notifications(c){
         if(!silenciadas.length)return `<span class="ds noti-empty">${_tr('No hay aplicaciones silenciadas.')}</span>`;
         return `<div class="noti-app-list">${silenciadas.map((app,i)=>`<div class="noti-app-row"><span class="noti-app-name">${esc(app)}</span><button type="button" class="btn btn-secondary btn-sm" data-mute-rm="${i}">${_tr('Quitar silencio')}</button></div>`).join('')}</div>`;
     };
+    // Las listas de apps se editan rara vez y doblaban la página: plegadas tras
+    // su cabecera, como la paleta de Fondos.
+    const plegable=(id,titulo,cuerpo)=>`<button type="button" class="section-header dyn-desplegar" aria-expanded="false" aria-controls="${id}" data-plegar>
+            <span>${_tr(titulo)}</span>${chevron()}
+        </button>
+        <div class="theme-block" id="${id}" hidden>${cuerpo}</div>`;
     const seccionConc=hayConc?`${renderSection('Concentración')}
         <div class="theme-block">
             ${d.modo_concentracion!==undefined?renderRowItem('Modo de concentración','Silencia avisos salvo de las aplicaciones permitidas',`<button type="button" class="bk-select" id="noti-modo-btn" data-value="${esc(modoConc)}" aria-haspopup="listbox"><span>${esc(nombreModo(modoConc))}</span></button>`):''}
             ${d.concentracion_auto_juego!==undefined?toggle('concentracion_auto_juego','Activar concentración automáticamente a pantalla completa',d.concentracion_auto_juego??true,'Activa el modo Juego al abrir una app o juego a pantalla completa'):''}
-            ${d.concentracion_permitidas!==undefined?`<div class="theme-block-divider"></div>
-            <div class="ap-cab"><span class="dt">${_tr('Aplicaciones permitidas')}</span><span class="ds">${_tr('Sus avisos pasan aunque este modo esté activo')}</span></div>
+        </div>
+        ${d.concentracion_permitidas!==undefined?plegable('noti-perm-panel','Aplicaciones permitidas',`
+            <div class="ap-cab"><span class="ds">${_tr('Sus avisos pasan aunque este modo esté activo')}</span></div>
             <div class="bk-seg noti-modos-seg" role="tablist" aria-label="${esc(_tr('Modos de concentración'))}">${MODOS_CONC_EDIT.map(([id,lbl])=>`<button type="button" class="bk-seg-btn${id===modoEdit?' active':''}" role="tab" aria-selected="${id===modoEdit}" data-conc-tab="${id}">${_tr(lbl)}</button>`).join('')}</div>
             <div id="noti-perm-list">${renderPermitidasHtml()}</div>
-            <div class="noti-add-row"><input type="text" class="noti-input" id="noti-perm-in" placeholder="${esc(_tr('Nombre de la aplicación'))}" aria-label="${esc(_tr('Añadir aplicación permitida'))}"><button type="button" class="btn btn-primary btn-sm" id="noti-perm-add">${_tr('Añadir')}</button></div>`:''}
-        </div>`:'';
-    const seccionSilenciadas=haySilenciadas?`${renderSection('Aplicaciones silenciadas')}
-        <div class="theme-block">
+            <div class="noti-add-row"><input type="text" class="noti-input" id="noti-perm-in" placeholder="${esc(_tr('Nombre de la aplicación'))}" aria-label="${esc(_tr('Añadir aplicación permitida'))}"><button type="button" class="btn btn-primary btn-sm" id="noti-perm-add">${_tr('Añadir')}</button></div>`):''}`:'';
+    const seccionSilenciadas=haySilenciadas?plegable('noti-mute-panel','Aplicaciones silenciadas',`
             <div class="ap-cab"><span class="ds">${_tr('Sus avisos no aparecen en pantalla. También puedes gestionarlas desde el menú ⋯ de las notificaciones del panel.')}</span></div>
             <div class="noti-add-row"><input type="text" class="noti-input" id="noti-mute-in" placeholder="${esc(_tr('Nombre de la aplicación'))}" aria-label="${esc(_tr('Añadir aplicación silenciada'))}"><button type="button" class="btn btn-primary btn-sm" id="noti-mute-add">${_tr('Añadir')}</button></div>
-            <div id="noti-muted-list">${renderSilenciadasHtml()}</div>
-        </div>`:'';
+            <div id="noti-muted-list">${renderSilenciadasHtml()}</div>`):'';
     c.innerHTML=renderHeader('Notificaciones')+`<div class="ap" style="--ap-acento:${colorAcento(d.acento,oscuro)}${fondo?`;--ap-fondo:url('${esc(fondo)}')`:''}">
         <div class="theme-block">
             <div class="ap-cab"><span class="dt">${_tr('Avisos')}</span><span class="ds">${_tr('Salen arriba a la derecha y se guardan en la campana del panel, que conserva los 20 últimos. Pasa el puntero por encima para verlo.')}</span></div>
@@ -938,6 +1133,11 @@ export async function notifications(c){
             ${toggle('UpdateNotifications','Avisos de actualizaciones',ajuste!=='false','Ajustes avisa cuando hay una versión nueva de BookOS.')}
         </div>
     </div>`;
+    c.querySelectorAll('[data-plegar]').forEach(b=>b.addEventListener('click',()=>{
+        const abrir=b.getAttribute('aria-expanded')!=='true';
+        b.setAttribute('aria-expanded',String(abrir));
+        c.querySelector('#'+b.getAttribute('aria-controls')).hidden=!abrir;
+    }));
     const syncModoEdit=id=>{
         if(!MODOS_CONC_EDIT.some(([k])=>k===id))return;
         modoEdit=id;
@@ -1124,9 +1324,14 @@ export async function home(c){
     // compositor aplique en vivo el número de escritorios: sirve para saber
     // si hace falta avisar de que se aplica al volver a iniciar sesión.
     const enVivo=d.dock_esquiva!==undefined;
-    // Las miniaturas pintan panel y dock como los pinta ahora el escritorio:
-    // cristal con los efectos completos, sólidos con los reducidos.
-    const oscuro=d.tema_efectivo==='oscuro',claroOscuro=oscuro?'oscuro':'claro',tono=`${claroOscuro} ${d.efectos==='reducidos'?'solido':'cristal'}`;
+    const oscuro=d.tema_efectivo==='oscuro',claroOscuro=oscuro?'oscuro':'claro';
+    const usaCristal=()=>d.superficies==='cristal'&&d.efectos!=='reducidos'&&!d.alto_contraste&&!d.bajo_consumo;
+    const tono=()=>`${claroOscuro} ${usaCristal()?'cristal':'solido'}`;
+    const actualizarVistaMaterial=()=>c.querySelectorAll('[data-vista-material]').forEach(v=>{
+        const cristal=usaCristal();
+        v.classList.toggle('cristal',cristal);
+        v.classList.toggle('solido',!cristal);
+    });
     let minimizar=d.efectos==='reducidos'?'ninguna':d.genio!==false?'genio':'escala';
     const size=d.dock_tamano??50;
     // Los lanzadores fijados de verdad. El launchpad es un icono del propio
@@ -1182,17 +1387,18 @@ export async function home(c){
         const porDefecto=mismaLista(widgetsBarra,WIDGETS_DEFECTO);
         const sinCambios=mismaLista(widgetsBarra,widgetsGuardados);
         return `<div class="detail-item detail-item-row pw-cab"><div class="detail-texts"><span class="dt">${esc(_tr('Widgets'))}</span><span class="ds">${esc(_tr('Arrastra los widgets para ordenarlos en la barra, de izquierda a derecha; el último queda pegado a la esquina. Suéltalos en la caja de abajo para quitarlos y arrástralos de ahí a la barra para añadirlos. Los cambios no se aplican hasta pulsar Aplicar.'))}</span></div><div class="pw-botones"><button type="button" class="btn btn-secondary" id="pw-restablecer"${porDefecto?' disabled':''}>${esc(_tr('Restablecer'))}</button><button type="button" class="btn btn-primary" id="pw-aplicar"${sinCambios?' disabled':''}>${esc(_tr('Aplicar'))}</button></div></div>
-            <div class="esc-vista pw-vista ${oscuro?'oscuro':'claro'}"><div class="esc-panel pw-zona pw-zona-barra" data-zona="barra" style="--alto:${altosPanel[panelTam]}px">${widgetsBarra.map(w=>chipWidget(w)).join('')}<span class="pw-pista">${esc(_tr('La barra no lleva ningún widget. Arrastra uno aquí.'))}</span></div></div>
+            <div class="esc-vista pw-vista ${tono()}" data-vista-material><div class="esc-panel pw-zona pw-zona-barra" data-zona="barra" style="--alto:${altosPanel[panelTam]}px">${widgetsBarra.map(w=>chipWidget(w)).join('')}<span class="pw-pista">${esc(_tr('La barra no lleva ningún widget. Arrastra uno aquí.'))}</span></div></div>
             <div class="pw-zona" data-zona="libres">${libres.map(w=>chipWidget(w,true)).join('')}<span class="pw-pista">${esc(_tr('Todos los widgets están en la barra.'))}</span></div>`;
     };
     const ejes=`<div class="bk-temp-ejes" aria-hidden="true"><span>${esc(_tr('Pequeño'))}</span><span>${esc(_tr('Grande'))}</span></div>`;
     const escritorios=names.map((nm,i)=>`<div class="esc-escritorio"${i<n?'':' hidden'}>
-        ${escritorioMini(tono,false)}
+        ${escritorioMini(tono(),false,true)}
         <input class="esc-nombre" data-i="${i}" maxlength="24" value="${esc(nm)}" aria-label="${esc(_tr('Nombre del escritorio'))} ${i+1}">
     </div>`).join('');
-    c.innerHTML=renderHeader('Escritorio')+`<div class="ap esc" style="--ap-acento:${colorAcento(d.acento,oscuro)}${fondo?`;--ap-fondo:url('${esc(fondo)}')`:''}">
-        <div class="esc-vista ${oscuro?'oscuro':'claro'}" aria-hidden="true">
+    c.innerHTML=renderHeader('Escritorio')+`<div class="ap esc" style="--ap-acento:${colorAcento(d.acento,oscuro)};--esc-alto-panel:${altosPanel[panelTam]}px${fondo?`;--ap-fondo:url('${esc(fondo)}')`:''}">
+        <div class="esc-vista ${tono()}" data-vista-material aria-hidden="true">
             <div class="esc-panel" style="height:${altosPanel[panelTam]}px"><div class="dock-desks">${dots}</div><span class="dock-desk-name">${esc(names[0])}</span></div>
+            <div class="esc-aviso"><strong>${esc(_tr('Notificaciones'))}</strong><span>${esc(_tr('Este es un aviso de prueba de Ajustes.'))}</span></div>
             <div class="dock-bar" style="--dock:${size}px">${tiles}</div>
         </div>
         ${renderSection('Dock')}
@@ -1200,8 +1406,8 @@ export async function home(c){
             ${tamano.slice(0,-'</div>'.length)+ejes+'</div>'}
             <div class="ap-cab"><span class="dt">${_tr('Animación al minimizar')}</span><span class="ds">${_tr('Pasa el puntero por encima para verla. «Sin animación» también quita el desenfoque del panel y del dock.')}</span></div>
             <div class="ap-opciones" role="radiogroup" aria-label="${esc(_tr('Animación al minimizar'))}">
-                ${opcion('minimizar','genio','Efecto genio',minimizar,escritorioMini(`${claroOscuro} cristal genio`))}
-                ${opcion('minimizar','escala','Efecto escala',minimizar,escritorioMini(`${claroOscuro} cristal escala`))}
+                ${opcion('minimizar','genio','Efecto genio',minimizar,escritorioMini(`${tono()} genio`,true,true))}
+                ${opcion('minimizar','escala','Efecto escala',minimizar,escritorioMini(`${tono()} escala`,true,true))}
                 ${opcion('minimizar','ninguna','Sin animación',minimizar,escritorioMini(`${claroOscuro} solido sin-animacion`))}
             </div>
             ${enVivo?`<div class="theme-block-divider"></div>
@@ -1235,7 +1441,7 @@ export async function home(c){
         if(valor===antes)return;
         const cambios=valor==='ninguna'?{efectos:'reducidos'}:{genio:valor==='genio',efectos:'completos'};
         marcar(c,'minimizar',valor);minimizar=valor;
-        try{await save(cambios);Object.assign(d,cambios);}
+        try{await save(cambios);Object.assign(d,cambios);actualizarVistaMaterial();}
         catch(e){marcar(c,'minimizar',antes);minimizar=antes;toast(String(e),'❌');}
     }));
     const bar=c.querySelector('.dock-bar'),slider=c.querySelector('[data-config="dock_tamano"]'),valor=slider.closest('.bk-slider-row').querySelector('.ds');
@@ -1255,6 +1461,7 @@ export async function home(c){
         try{
             await save({panel_tamano:v});
             panelTam=d.panel_tamano=v;
+            c.querySelector('.esc').style.setProperty('--esc-alto-panel',`${altosPanel[v]}px`);
             c.querySelectorAll('[data-panel-tam]').forEach(x=>{const on=x===btn;x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on));});
             c.querySelectorAll('.esc-panel').forEach(p=>{p.style.height=`${altosPanel[v]}px`;p.style.setProperty('--alto',`${altosPanel[v]}px`);});
         }catch(err){toast(String(err),'❌');}
@@ -1657,7 +1864,7 @@ export async function security(c){
         const [fw,cam,mic]=await Promise.all(['get_firewall_status','get_camera_enabled','get_mic_muted'].map(cmd=>tauriInvoke(cmd).then(JSON.parse)));
         c.innerHTML=renderHeader('Seguridad y privacidad')+renderCard([
             toggle('native-fw','Cortafuegos',fw.active),toggle('native-camera','Cámara',cam.enabled),toggle('native-mic','Micrófono',!mic.muted),
-            renderRowItem('Bloqueo y suspensión','', '<button class="btn" id="native-lock">Configurar</button>')]);
+            renderNavRow('Bloqueo y suspensión','',{id:'native-lock'})]);
         setupToggle('native-fw',async enable=>{if(!await promptSudo(enable?'activar el cortafuegos':'desactivar el cortafuegos','ufw',[enable?'enable':'disable']))throw new Error('No se pudo cambiar el cortafuegos');});
         setupToggle('native-camera',enabled=>tauriInvoke('set_camera_enabled',{enabled}));
         setupToggle('native-mic',enabled=>tauriInvoke('set_mic_muted',{muted:!enabled}));

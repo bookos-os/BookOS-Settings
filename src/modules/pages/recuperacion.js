@@ -34,7 +34,11 @@ export async function renderSnapshots(c){
 
     // Un estado por cada situación real, en vez de banderas sueltas.
     const estado=so.fs!=='btrfs'?'sin-btrfs':!lista.ok?'sin-activar':puntos.length?'protegido':'vacio';
-    const avisoLimpieza=lista.ok&&so.limpieza===false?`<p class="mt-ayuda">${_tr('La limpieza automática está apagada: los puntos antiguos no se borran y retienen espacio.')}</p><button type="button" class="btn btn-secondary btn-sm" id="re-activar">${_tr('Activar limpieza')}</button>`:'';
+    // Fuera del hero: dentro competía con el botón principal por la atención.
+    const avisoLimpieza=lista.ok&&so.limpieza===false?renderCard([`<div class="detail-item detail-item-row">
+            <div class="detail-texts"><span class="dt">${_tr('Limpieza automática apagada')}</span><span class="ds">${_tr('Los puntos antiguos retienen espacio')}</span></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="re-activar">${_tr('Activar limpieza')}</button>
+        </div>`]):'';
     const hero={
         'sin-btrfs':['No disponible',`${_tr('Los puntos de restauración necesitan un disco con Btrfs y este usa')} ${esc(so.fs||'—')}.`,''],
         'sin-activar':['Recuperación sin activar','Guarda el estado del sistema para poder volver atrás si una actualización sale mal.','<button type="button" class="mt-cta" id="re-activar">'+_tr('Activar')+'</button>'],
@@ -45,10 +49,8 @@ export async function renderSnapshots(c){
             <h3 class="mt-estado re-estado">${_tr(hero[0])}</h3>
             <p class="mt-estado-texto">${_tr(hero[1])}</p>
             ${hero[2]}
-            ${avisoLimpieza}
-        </section>
-        ${estado==='sin-btrfs'?'':`<p class="mt-ayuda">${_tr('Restaurar devuelve el sistema, sus programas y su configuración. Tus archivos de la carpeta personal no cambian.')}</p>`}`
-        +(puntos.length?renderSection('Puntos de restauración')+renderCard(puntos.map(p=>`<div class="detail-item detail-item-row">
+        </section>${avisoLimpieza}`
+        +(puntos.length?renderSection('Puntos de restauración')+`<p class="mt-ayuda">${_tr('Restaurar devuelve el sistema, sus programas y su configuración. Tus archivos de la carpeta personal no cambian.')}</p>`+renderCard(puntos.map(p=>`<div class="detail-item detail-item-row">
             <div class="detail-texts"><span class="dt mt-corta">${esc(p.description||_tr('Punto de restauración'))}</span><span class="ds">${esc(fecha(p.date))}</span></div>
             <div class="mt-fila-der">
                 <button type="button" class="ac-icono" data-borrar="${esc(p.number)}" aria-label="${esc(_tr('Borrar'))}" title="${esc(_tr('Borrar'))}">${ico('x',{size:15})}</button>

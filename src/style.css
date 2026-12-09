@@ -83,12 +83,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,
    La vista de detalle nunca los tuvo y es la que va fluida. */
 .sidebar{width:clamp(300px,30vw,420px);flex-shrink:0;padding:0 24px 32px;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;user-select:none;-webkit-user-select:none}
 .sidebar::-webkit-scrollbar{display:none}
+/* Empieza a la altura de la cabecera de la página (su padding-top de 18): al
+   desplazarla, las filas se cortan en esa línea y no bajo los botones de la
+   barra de título, y «Ajustes» queda alineado con el título de la derecha. */
+.sidebar{margin-top:18px}
+/* En compacta no hay campo de búsqueda: una lupa que abre la barra y lo enfoca.
+   Fija arriba para que no se vaya al bajar; el fondo es --sbg sobre --bg porque
+   --sbg es translúcido y los iconos se verían a través. */
+.sb-buscar{display:none}
+.sidebar-collapsed .sb-buscar{display:flex;width:100%;height:38px;margin-bottom:14px;border:0;border-radius:14px;position:sticky;top:0;z-index:2;box-shadow:0 0 0 0 var(--bg),0 -18px 0 var(--bg);background:linear-gradient(var(--sbg),var(--sbg)),var(--bg);align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.sidebar-collapsed .sb-buscar:hover{background:linear-gradient(var(--act),var(--act)),var(--bg)}
+.sb-buscar img{width:16px;height:16px;opacity:.55}
 .sidebar-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding:0 2px}
 .header-title{font-size:28px;font-weight:700;letter-spacing:-.4px}
 .header-action-btn{background:0;border:0;cursor:pointer;opacity:.5;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:.12s}
 .header-action-btn:hover{opacity:1;background:var(--hov)}
 .icon-search{width:18px;height:18px}
-@media(prefers-color-scheme:dark){.icon-search,.search-icon-img,.empty-icon,.update-icon{filter:invert(1)}}
+@media(prefers-color-scheme:dark){.icon-search,.search-icon-img,.sb-buscar img,.empty-icon,.update-icon{filter:invert(1)}}
 .search-container{margin-bottom:14px;position:relative}
 .search-bar{width:100%;height:38px;background:var(--sbg);border:0;border-radius:14px;padding:0 14px 0 38px;font-size:14px;color:var(--tx);outline:0;font-family:inherit}
 .search-bar::placeholder{color:var(--tx2)}
@@ -140,7 +151,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Roboto,
 /* Detail View */
 .detail-view{flex:1;padding:0 44px 32px;overflow-y:auto;scrollbar-width:none;min-width:0;user-select:none;-webkit-user-select:none;scroll-behavior:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-padding-top:12px}
 .detail-view::-webkit-scrollbar{display:none}
-.detail-header{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding-top:18px}
+/* Fija arriba al desplazar, con el fondo de la ventana: el contenido pasa por
+   debajo y la flecha de volver sigue a mano. */
+.detail-header{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-top:18px;padding-bottom:8px;position:sticky;top:0;z-index:5;background:var(--bg)}
 .back-btn{background:0;border:0;color:var(--blue);font-size:20px;cursor:pointer;padding:4px;border-radius:8px;display:flex;align-items:center;line-height:1;transition:.12s}
 .back-btn:hover{background:var(--hov)}
 /* Miga como en Windows: mismo cuerpo que el título, el padre atenuado. */
@@ -790,6 +803,34 @@ input[type="range"].bk-range.bk-temp{background:linear-gradient(to right,rgb(255
 .ap-mini{position:relative;display:block;width:100%;container-type:inline-size;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--ap-fondo,linear-gradient(135deg,color-mix(in srgb,var(--ap-acento) 45%,#fff),var(--ap-acento))) center/cover;box-shadow:0 0 0 1px var(--brd)}
 /* El oscuro oscurece el fondo como hace el escritorio con el fondo nocturno;
    sin esto las tres miniaturas se distinguían solo por la ventana. */
+.ap-material-vista{
+    --material-tinta:#151822;
+    --material-rgb:247 246 242;
+    --material-aviso-rgb:247 248 252;
+    --material-filo:#26374725;
+    position:relative;isolation:isolate;overflow:hidden;height:clamp(178px,32vw,245px);margin:8px 16px;border-radius:18px;
+    color:var(--material-tinta);background:var(--ap-fondo,linear-gradient(145deg,#263e66,#7292b2 35%,#aac7bf 65%,#32595a)) center/cover;
+}
+.ap-material-vista.oscuro{--material-tinta:#f7f8fc;--material-rgb:25 27 26;--material-aviso-rgb:20 21 25;--material-filo:#ffffff3b}
+.ap-material-vista :is(.ap-material-barra,.ap-material-aviso,.ap-material-dock){
+    display:flex;align-items:center;background:rgb(var(--material-rgb));border:1px solid var(--material-filo);
+}
+.ap-material-vista.cristal :is(.ap-material-barra,.ap-material-aviso,.ap-material-dock){backdrop-filter:blur(14px) saturate(1.16)}
+.ap-material-vista.cristal .ap-material-barra{background:rgb(var(--material-rgb) / var(--material-barra))}
+.ap-material-vista.cristal .ap-material-dock{background:rgb(var(--material-rgb) / var(--material-dock))}
+.ap-material-vista.cristal .ap-material-aviso{background:rgb(var(--material-aviso-rgb) / var(--material-aviso))}
+.ap-material-vista .ap-material-barra{position:relative;justify-content:center;height:30px;padding:0 10px;border-width:0 0 1px;border-color:rgb(var(--material-tinta) / .045)}
+.ap-material-escritorio,.ap-material-estado{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600}
+.ap-material-escritorio b{width:14px;height:4px;border-radius:4px;background:currentColor;opacity:.85}
+.ap-material-escritorio b+b{opacity:.35;margin-inline-end:5px}
+.ap-material-estado{position:absolute;inset-inline-end:10px;gap:8px}
+.ap-material-estado svg{width:14px;height:14px}
+.ap-material-vista .ap-material-aviso{position:absolute;top:40px;inset-inline-end:10px;align-items:flex-start;flex-direction:column;gap:2px;padding:7px 10px;border-radius:12px;font-size:11px;max-width:calc(100% - 20px)}
+.ap-material-vista .ap-material-dock{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);gap:6px;padding:5px;border-radius:14px}
+.ap-material-dock img{display:block;width:clamp(24px,5vw,40px);height:auto;aspect-ratio:1}
+.ap-material-control{display:flex;margin:14px 16px 16px}
+.ap-material-control input:disabled{opacity:.48}
+.ap-material-extremos{display:flex;justify-content:space-between;margin-top:4px;color:var(--tx2);font-size:11px}
 .ap-mini.oscuro::before,.ap-capa.oscuro{background:rgba(0,0,0,.38)}
 .ap-mini.oscuro::before{content:'';position:absolute;inset:0}
 .ap-capa{position:absolute;inset:0}
@@ -927,11 +968,15 @@ input[type="range"].bk-range.bk-temp{background:linear-gradient(to right,rgb(255
 .mode-radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--brd);transition:.15s}
 .mode-radio.on{border-color:var(--blue);background:var(--blue);box-shadow:inset 0 0 0 3px var(--card)}
 /* Paleta de colores (estilo Android): maquetas, tiras de color y fichas */
+.section-header.dyn-desplegar{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-left:0;padding:8px;border:0;border-radius:var(--r-control);background:none;text-align:left;cursor:pointer}
+.dyn-desplegar:hover{background:var(--hov)}
+.dyn-desplegar:focus-visible{outline:2px solid var(--blue)}
+.dyn-desplegar[aria-expanded="true"] svg{transform:rotate(90deg)}
 .dyn-label{font-size:12px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.4px;margin:14px 2px 8px;padding:0 8px}
 .dyn-hint{font-size:13px;color:var(--tx2)}
 
 /* Maquetas — tres ventanas en miniatura con la paleta ELEGIDA */
-.dyn-mockups{display:flex;gap:12px;padding:2px 2px 18px;justify-content:center}
+.dyn-mockups{display:flex;gap:12px;padding:16px 2px 18px;justify-content:center}
 /* Sin paleta elegida no hay maquetas: sin esto el bloque dejaría un hueco. */
 .dyn-mockups:empty{display:none}
 /* 4/5 y no 9/16: con proporción de móvil el tercio inferior quedaba vacío en
@@ -1150,9 +1195,16 @@ input[type="range"].bk-range.bk-temp{background:linear-gradient(to right,rgb(255
 .fnd-tarjeta:focus-visible .fnd-miniatura{outline-color:color-mix(in srgb,var(--blue) 50%,transparent)}
 /* La pareja se enseña partida en diagonal: la mitad clara y la oscura. */
 .fnd-oscura{clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
+/* La clara se recorta también a su mitad. Si ocupaba toda la miniatura,
+   asomaba por el borde derecho, donde el suavizado de las esquinas deja la
+   oscura algo transparente: una raya clara en Golden natural. Pasa un punto
+   de la diagonal para que la costura no deje hueco. */
+.fnd-miniatura:has(.fnd-oscura) .wp-card-img:not(.fnd-oscura){clip-path:polygon(0 0,59% 0,43% 100%,0 100%)}
 .fnd-insignia{position:absolute;left:7px;bottom:7px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.4);backdrop-filter:blur(6px);display:grid;place-items:center;color:#fff}
 .fnd-nombre-tarjeta{font-size:12.5px;font-weight:500;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnd-tarjeta.active .fnd-nombre-tarjeta{color:var(--tx);font-weight:600}
+/* Los tuyos se llaman como el archivo («Captura 2026 12 03 a las 15…»): cortado no dice nada y el elegido ya sale en la ficha. */
+#fnd-tuyos .fnd-nombre-tarjeta{display:none}
 .fnd-anadir-tarjeta{align-self:start;aspect-ratio:16/10;border:1.5px dashed var(--brd);border-radius:14px;background:var(--sbg);color:var(--tx2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:color .15s,border-color .15s}
 .fnd-anadir-tarjeta:hover,.fnd-anadir-tarjeta:focus-visible{color:var(--blue);border-color:var(--blue);outline:0}
 .wp-desktop-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
@@ -1380,7 +1432,7 @@ input[type="range"].bk-range.bk-temp{background:linear-gradient(to right,rgb(255
 .release-hero-spacer{flex:1}
 .release-hero-actions{display: flex; gap: 10px; flex-shrink: 0}
 .release-btn{
-    border: 0; border-radius: 14px; padding: 10px 18px;
+    border: 0; border-radius: 12px; padding: 8px 18px;
     font-size: 13px; font-weight: 600; cursor: pointer;
     transition: .15s; font-family: inherit; white-space: nowrap;
 }
@@ -1396,6 +1448,30 @@ input[type="range"].bk-range.bk-temp{background:linear-gradient(to right,rgb(255
     color: #2d1370;
 }
 .release-btn-primary:hover{background:#f5f0ff;transform:translateY(-1px)}
+/* El nombre no se parte; si no cabe, se recorta. */
+.release-hero-albera .release-hero-logo{width:60px;height:60px;margin:0 8px}
+.release-hero-albera :is(.release-hero-name,.release-hero-sub){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Mismos botones en claro y oscuro: antes se invertían y la tarjeta parecía
+   otra al cambiar de tema. El principal va con el acento y su pareja de tinta,
+   como el resto de la app; el verde fijo de antes se fundía con las montañas. */
+.release-hero-albera .release-btn-primary{color:var(--on-accent,#fff);background:var(--blue);box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.release-hero-albera .release-btn-primary:hover{background:var(--blue);filter:brightness(1.08)}
+/* Cristal con base opaca: con .16 el texto dependía de lo que hubiera detrás.
+   Con .5 el peor caso medido sobre el paisaje es 12:1. */
+.release-hero-albera .release-btn-ghost{color:#fff;background:rgba(8,18,26,.5);border-color:rgba(255,255,255,.22)}
+.release-hero-albera .release-btn-ghost:hover{background:rgba(8,18,26,.62)}
+.release-hero-albera .release-channel-beta{background:#f3c083;color:#3b2514}
+.release-hero-albera .release-channel-dev{background:#efaaa6;color:#391a1b}
+
+.release-hero-albera-light{color:#182c26;background-color:#edf1e7}
+.release-hero-albera-light::before{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(90deg,#edf1e7 min(235px,60%),transparent 87%);
+}
+.release-hero-albera-light :is(.release-hero-name,.release-hero-sub){text-shadow:none}
+.release-hero-albera-light .release-btn-ghost{color:#182c26;background:rgba(255,255,255,.8);border-color:rgba(24,44,38,.14)}
+.release-hero-albera-light .release-btn-ghost:hover{background:rgba(255,255,255,.92)}
+
 .release-body{padding: 18px 22px 18px}
 .release-desc{
     font-size: 14px;
@@ -1439,6 +1515,7 @@ input[type="range"].bk-range.bk-temp{background:linear-gradient(to right,rgb(255
     text-transform: uppercase;
     box-shadow: 0 1px 4px rgba(0,0,0,0.18);
 }
+.release-hero-sub .release-channel-chip{margin:0 4px 0 0;text-shadow:none}
 .release-channel-beta{ background: #ff9500; color: #fff; }
 .release-channel-dev{  background: #ff3b30; color: #fff; }
 .release-channel-stable{ background: #34c759; color: #fff; }
@@ -2094,19 +2171,28 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .dock-bar i{display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700;font-size:calc(var(--dock)*.42)}
 /* Escritorio: vista previa con el fondo real, barra y dock a tamaño real */
 .esc-vista{position:relative;height:220px;border-radius:25px;overflow:hidden;margin-bottom:8px;display:flex;align-items:flex-end;justify-content:center;background:var(--ap-fondo,linear-gradient(160deg,color-mix(in srgb,var(--ap-acento) 38%,var(--card)),color-mix(in srgb,var(--ap-acento) 8%,var(--card)) 70%)) center/cover}
-.esc-vista.claro{color:#000}
-.esc-vista.oscuro{color:#fff}
-.esc-panel{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:center;gap:12px;backdrop-filter:blur(14px) saturate(1.6)}
-.esc-vista.claro .esc-panel,.esc-vista.claro .dock-bar{background:rgba(255,255,255,.4);border-color:rgba(255,255,255,.5)}
-.esc-vista.oscuro .esc-panel,.esc-vista.oscuro .dock-bar{background:rgba(30,30,34,.45);border-color:rgba(255,255,255,.1)}
+.esc :is(.esc-vista,.ap-mini).claro{color:#111;--esc-panel:#fff;--esc-tarjeta:#f5f5f9;--esc-mezcla:14%;--esc-vidrio:#f5f5f99e;--esc-brillo:#ffffff9e;--esc-filo:#27304724}
+.esc :is(.esc-vista,.ap-mini).oscuro{color:#fff;--esc-panel:#000;--esc-tarjeta:#1c1c1e;--esc-mezcla:7%;--esc-vidrio:#16161a8f;--esc-brillo:#2424288f;--esc-filo:#ffffff3b}
+.esc-panel{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:center;justify-content:center;gap:12px}
+.esc .solido :is(.esc-panel,.ap-panel){background:var(--esc-panel)}
+.esc .solido :is(.dock-bar,.ap-dock){background:color-mix(in srgb,var(--ap-acento) var(--esc-mezcla),var(--esc-tarjeta))}
+.esc-vista.solido .esc-aviso{background:var(--esc-tarjeta)}
+.esc .cristal :is(.esc-panel,.dock-bar,.esc-aviso,.ap-panel,.ap-dock){
+    background:linear-gradient(color-mix(in srgb,var(--ap-acento) 6%,var(--esc-brillo)),color-mix(in srgb,var(--ap-acento) 7%,var(--esc-vidrio)) 48%);
+    border-color:var(--esc-filo);backdrop-filter:blur(14px) saturate(1.16)
+}
+.esc .cristal :is(.ap-panel,.ap-dock){backdrop-filter:blur(6px) saturate(1.16)}
+.esc-aviso{position:absolute;top:calc(var(--esc-alto-panel) + 9px);right:14px;max-width:calc(100% - 28px);padding:5px 10px;border:1px solid var(--brd);border-radius:12px;font-size:11px;line-height:15px}
+.esc-aviso :is(strong,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esc-aviso span{opacity:.88}
 .esc-panel .dock-desks,.esc-panel .dock-desk-name{position:static}
 .esc-panel .dock-desks b{background:currentColor}
 .esc-panel .dock-desk-name{color:inherit;opacity:.85}
-.esc-vista .dock-bar{margin-bottom:16px;backdrop-filter:blur(14px) saturate(1.6);transition:gap .1s,padding .1s}
+.esc-vista .dock-bar{margin-bottom:16px;transition:gap .1s,padding .1s}
 .dock-bar i.con-icono{background:none;box-shadow:none}
 .dock-bar i.con-icono img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
 .esc-cab{align-items:center;row-gap:10px}
-.esc .bk-slider-row+.ap-cab{margin-top:18px}
+.esc :is(.bk-slider-row,.detail-item-row)+.ap-cab{margin-top:18px}
 .esc-escritorios{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}
 .esc-escritorio{display:flex;flex-direction:column;gap:6px}
 .esc-escritorio[hidden]{display:none}
@@ -2134,7 +2220,9 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .lk-oculta{opacity:.35;outline:1.5px dashed rgba(255,255,255,.6);outline-offset:-1.5px}
 /* 1,3: el alto de línea de iced. Con 1,05 la fecha salía pegada a la hora y en el bloqueo real hay más aire. */
 .lk-hora{line-height:1.3;letter-spacing:-.01em}
-.lk-fecha{line-height:1.3;opacity:.75}
+.lk-fecha{line-height:1.3;opacity:.9}
+/* Acento mezclado al 75 % con blanco, igual que tono_claro() de bloqueo.rs. */
+.lk-stage,.lk-estilos{--lk-tono:color-mix(in srgb,var(--blue) 25%,#fff)}
 .lk-foto{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.25) center/cover;font-weight:700}
 .lk-nombre{font-weight:600}
 .lk-campo{border-radius:999px;background:rgba(22,25,30,.82)}
@@ -2181,7 +2269,7 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 /* Paleta dinámica: cada fila ya trae su divisor (::after); los divisores
    sueltos de antes se sumaban y salían dos rayas seguidas. Con la paleta
    apagada, la fila del interruptor es la última y no lleva raya. */
-#dyn-block.dyn-off>.detail-item::after{display:none}
+#dyn-block.dyn-off>.detail-item::after,#dyn-block:has(#dyn-panel[hidden])>.detail-item::after{display:none}
 #dyn-body .dyn-tabs{margin-top:14px}
 
 /* ── Pantallas: portada, escala con miniaturas y brillo ───────────────────
@@ -2305,7 +2393,7 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .gen-hora{font-size:64px;font-weight:300;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .gen-fecha{font-size:15px;color:var(--tx2)}
 .gen-chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center}
-.gen-chips span{padding:4px 12px;border-radius:var(--r-chip);background:color-mix(in srgb,var(--card) 70%,transparent);font-size:12px;color:var(--tx)}
+.gen-chips span{padding:4px 12px;border-radius:var(--r-chip);background:var(--accent-container,var(--sbg));font-size:12px;font-weight:500;color:var(--on-accent-container,var(--tx))}
 .gen-chips span:empty{display:none}
 /* Touchpad: pestañas y demos de los gestos del compositor. Mismo ciclo de
    2,6 s que las demás: el dedo se mueve de 22 % a 62 % y el efecto, igual. */
@@ -2555,6 +2643,7 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
 .as-perfil-estado.bien{color:var(--green)}
 .as-perfil-estado.mal{color:var(--red)}
 .as-valor{color:var(--blue);font-size:14px;margin-right:6px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.as-atajo{padding:3px 8px;border-radius:var(--r-chip);background:var(--sbg);color:var(--tx2);font:inherit;font-size:12px;font-weight:600}
 .as-dlg-input{margin:14px 0 6px}
 .as-fila-aviso{gap:12px}
 .toggle-switch:disabled{opacity:.5;cursor:default}
@@ -2662,3 +2751,23 @@ button.toggle-switch{border:0;padding:0;font:inherit;-webkit-appearance:none;app
     .noti-chip,.noti-input,.bk-seg{border-color:var(--tx2)}
     .bk-seg-btn.active{outline:2px solid var(--tx);outline-offset:-2px}
 }
+
+/* La maqueta del bloqueo usa la composición actual: medios completos y
+   estado/energía arriba a la derecha, independientes del acento del editor. */
+.lk-stage .lk-campo{display:flex;align-items:center;box-sizing:border-box;border:1px solid rgba(255,255,255,.15);border-radius:999px}
+.lk-enviar{display:flex;align-items:center;justify-content:center;margin-left:auto;border-radius:50%;background:rgba(255,255,255,.12)}
+.lk-stage .lk-medios{display:flex;flex-direction:column;align-items:stretch;gap:0;box-sizing:border-box;border-radius:14px}
+.lk-media-cabecera{display:flex;align-items:center;flex:0 0 auto}
+.lk-stage .lk-arte{display:flex;align-items:center;justify-content:center;flex:0 0 auto;border-radius:10px;background:rgba(255,255,255,.12)}
+.lk-media-progreso{display:flex;align-items:center}.lk-media-progreso>span{height:4px;width:100%;border-radius:99px;background:rgba(255,255,255,.3)}
+.lk-media-mandos{display:flex;align-items:center;justify-content:space-evenly}
+.lk-estado{position:absolute;display:flex;align-items:center;color:white;white-space:nowrap}
+.lk-claro{--lk-fondo:rgba(248,248,252,.82);--lk-tinta:#242428}
+.lk-stage .lk-campo,.lk-stage .lk-medios{background:var(--lk-fondo,rgba(22,25,30,.82));color:var(--lk-tinta,white)}
+.lk-periodo{line-height:1.3}
+
+.lk-disenos{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:stretch}
+.lk-disenos .lk-estilo{min-width:0;min-height:132px;padding:14px 10px;gap:12px;justify-content:space-between}
+.lk-disenos .lk-estilo-muestra{display:flex;flex-direction:column;justify-content:center;min-height:76px;font-size:28px;line-height:1.12;white-space:nowrap;text-align:center}
+.lk-disenos .lk-estilo-muestra small{font-size:16px;line-height:1.25}
+.lk-disenos .lk-estilo-nombre{line-height:1.3;text-align:center}

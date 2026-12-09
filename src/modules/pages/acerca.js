@@ -65,8 +65,6 @@ export async function renderAcerca(c){
             ${res?baldosa('monitor','Pantalla',res):''}
         </div>`
         +renderSection('BookOS')+renderCard([
-            ...(version?[fila('Versión',version)]:[]),
-            fila('Base',i.distro),
             fila('Kernel',i.kernel),
             renderNavRow('Actualización de software','',{id:'ac-act'}),
         ])

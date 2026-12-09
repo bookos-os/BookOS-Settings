@@ -73,8 +73,10 @@ function vistaPerfil(e,aviso){
         +renderCard([
             renderNavRow('Nombre','',{id:'as-cambiar-nombre',right:`<span class="as-valor">${esc(nombre)}</span>${chevron()}`}),
             renderNavRow(perfil?'Volver a registrar mi voz':'Registrar mi voz',perfil?'Tu perfil actual se conserva hasta que guardes el nuevo.':'Dirás tu llamada tres veces. Tardarás menos de un minuto.',{id:'as-registrar'}),
+            // El atajo funciona aunque la escucha esté apagada: como fila se ve de un vistazo, en la nota se perdía.
+            `<div class="detail-item detail-item-row"><span class="dt">${_tr('Atajo de teclado')}</span><kbd class="as-atajo">Meta+Alt+A</kbd></div>`,
         ])
-        +`<p class="ds as-nota">${_tr(PRIVACIDAD)} ${_tr('La escucha no distingue una grabación de tu voz de tu voz en directo.')} ${_tr('Puedes hablarme también con el atajo Meta+Alt+A, sin activar la escucha.')}</p>`;
+        +`<p class="ds as-nota">${_tr(PRIVACIDAD)} ${_tr('La escucha no distingue una grabación de tu voz de tu voz en directo.')}</p>`;
 }
 
 function vistaRegistro(e,aviso){

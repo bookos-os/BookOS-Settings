@@ -171,7 +171,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
     },1200);
     setTimeout(()=>{
         ['get_audio_devices','get_bluetooth_devices',
-         'get_theme_schedule','get_datetime_info','get_locale_info','get_lock_timeout']
+         'get_theme_schedule','get_datetime_info','get_locale_info','get_lock_timeout',
+         'get_current_wallpaper','get_wallpapers']
             .forEach(c=>tauriInvoke(c).catch(()=>{}));
     },3000);
 
@@ -660,6 +661,11 @@ document.addEventListener('DOMContentLoaded',async()=>{
         compactar(estrecha.matches,false);
         estrecha.addEventListener('change',e=>compactar(e.matches));
         document.getElementById('sidebar-toggle')?.addEventListener('click',()=>compactar(!mc?.classList.contains('sidebar-collapsed')));
+        // La lupa de la barra compacta: lo mismo que Ctrl+F.
+        document.getElementById('sb-buscar')?.addEventListener('click',()=>{
+            compactar(false);
+            const s=document.getElementById('search-in');s?.focus();s?.select();
+        });
         document.addEventListener('keydown',e=>{
             if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='b'&&!e.target?.matches?.('input,textarea')){
                 e.preventDefault();
