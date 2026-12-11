@@ -4297,11 +4297,32 @@ fn jnum(v: &serde_json::Value, path: &[&str]) -> Option<f64> {
 /// Refresco periódico mientras Ajustes corre (arranca oculto con la sesión).
 /// Media hora: el tiempo no cambia más rápido y así no se castiga a las dos
 /// APIs públicas y gratuitas de las que cuelga esto.
+///
+/// Solo si el widget del tiempo está puesto en la pantalla de acceso: cada
+/// consulta manda la IP a ip-api.com (en claro, su plan gratuito no tiene
+/// HTTPS) y la ubicación aproximada a Open-Meteo. Antes se hacía siempre, y en
+/// la ISO, que entra por bookos-greeter y no por SDDM, nadie leía el resultado.
 async fn weather_refresh_loop() {
     loop {
-        refresh_weather_cache().await;
+        if widget_tiempo_activo() {
+            refresh_weather_cache().await;
+        }
         tokio::time::sleep(std::time::Duration::from_secs(30 * 60)).await;
     }
+}
+
+/// Misma precedencia que `get_sddm_config`: fábrica, theme.conf.user y el
+/// fichero por usuario.
+fn widget_tiempo_activo() -> bool {
+    let mut widgets = String::new();
+    for path in [SDDM_CONF_BASE.to_string(), SDDM_CONF_USER.to_string(),
+                 format!("{}/.config/bookos-sddm-variant",
+                         std::env::var("HOME").unwrap_or_default())] {
+        if let Some(v) = sddm_parse(&path).remove("widgets") {
+            widgets = v;
+        }
+    }
+    widgets.split(';').any(|w| w.trim() == "weather")
 }
 
 /// Igual para la lista de dispositivos del ecosistema. Cada dos minutos porque
