@@ -1,6 +1,7 @@
 // Native BookOS controls. Only keys implemented by the compositor are exposed.
 import {tauriInvoke,getAssetUrl,appIconUrl,esc,renderHeader,renderCard,renderRowItem,renderToggle,setupToggle,toast,renderSkeleton,renderInfoItem,promptSudo,invokeWithAuth,renderServiceError,_tr,popoverSelect,renderSection,renderNavRow,getSetting,setSetting,chevron} from './_common.js';
 import {getLang} from '../i18n.js';
+import {ico} from './iconos.js';
 const config=async()=>JSON.parse(await tauriInvoke('bookos_get_config'));
 const parseServiceResult=raw=>{
     const value=typeof raw==='string'?JSON.parse(raw):raw;
@@ -30,23 +31,23 @@ const WIDGETS_BARRA={
     trafico:['Tráfico de red','Bajada y subida'],
     consumo:['Consumo','Vatios que gasta o carga la batería']
 };
-// Los SVG son tal cual los de bookos-shell/assets/iconos (con su grosor y su
-// ajuste óptico), cambiando solo el blanco por currentColor: lo que se ve aquí
-// es lo que dibuja el panel. Escritorios es el icono «monitor» con la cifra,
-// y la batería simple, el escalón «bateria-50»; la batería con porcentaje la
-// dibuja el panel por código, esta es una aproximación.
+// Los macizos son las piezas con las que la barra compone cada widget
+// (bookos-shell/assets/iconos/panel), así lo que se ve aquí es lo que dibuja el
+// panel. Escritorios y la batería simple siguen en línea porque allí también:
+// son «monitor», con la cifra, y el escalón «bateria-50». La batería con
+// porcentaje la dibuja el panel por código, esta es una aproximación.
 const ICONO_WIDGET={
     escritorios:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3.5"/><path d="M8 21h8M12 17v4"/></svg><span class="pw-txt">1</span>`,
     privacidad:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.6" fill="#FF9F0A"/><circle cx="12" cy="12" r="2.6" fill="#30D158"/><circle cx="19" cy="12" r="2.6" fill="#BF5AF2"/></svg>`,
     bateria:`<span class="pw-rayo"><svg viewBox="2 1 12 14" fill="currentColor"><path fill-rule="evenodd" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z" clip-rule="evenodd"/></svg></span><span class="pw-pila"><i></i><b>80</b></span>`,
     'bateria-simple':`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5402" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(0.9739) translate(-12.0000 -12.8000)"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10.5h.375c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125H21M4.5 10.5h6.75V15H4.5v-4.5ZM3.75 18h15A2.25 2.25 0 0 0 21 15.75v-6a2.25 2.25 0 0 0-2.25-2.25h-15A2.25 2.25 0 0 0 1.5 9.75v6A2.25 2.25 0 0 0 3.75 18Z"/></g></svg>`,
-    bluetooth:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6970" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(0.8839) translate(-12.0000 -12.0000)"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></g></svg>`,
-    red:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5000" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(1.0000) translate(-12.0000 -12.5000)"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></g></svg>`,
-    volumen:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g data-bookos-optico="1" transform="translate(12 12) scale(1.0206) translate(-11.7500 -12.0000)"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M15.4 8.8a4.5 4.5 0 0 1 0 6.4"/><path d="M18.9 5.4a9.2 9.2 0 0 1 0 13.2"/></g></svg>`,
-    brillo:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/></svg>`,
-    usuarios:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0 0 12 15.75a7.488 7.488 0 0 0-5.982 2.975m11.963 0a9 9 0 1 0-11.963 0m11.963 0A8.966 8.966 0 0 1 12 21a8.966 8.966 0 0 1-5.982-2.275M15 9.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>`,
-    notificaciones:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true" data-slot="icon"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>`,
-    control:`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.2727" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(1.1786) translate(-12.0000 -12.0000)"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></g></svg>`,
+    bluetooth:ico('bluetooth',{size:20}),
+    red:ico('wifi',{size:20}),
+    volumen:ico('volumen',{size:20}),
+    brillo:ico('brillo',{size:20}),
+    usuarios:ico('usuario',{size:20}),
+    notificaciones:ico('bell',{size:20}),
+    control:ico('control',{size:20}),
     // d/M/yy H:mm sin ceros delante, el formato de reloj.rs.
     reloj:`<span class="pw-txt">${(f=>`${f.getDate()}/${f.getMonth()+1}/${String(f.getFullYear()%100).padStart(2,'0')} ${f.getHours()}:${String(f.getMinutes()).padStart(2,'0')}`)(new Date())}</span>`,
     monitor:'<span class="pw-txt">CPU 12%</span>',
@@ -1691,15 +1692,8 @@ function tipoAudio(x){
 /// available». Ofrecerlos es ofrecer un sitio por el que no va a sonar nada.
 /// El que está en uso se enseña siempre, para no dejar la lista sin marca.
 const conectado=(x,actual)=>x.name===actual||!(x.ports||[]).length||x.ports.some(p=>p.availability!=='not available');
-const _ICONO_AUDIO={
-    altavoz:'<path d="M11 5 6 9H3v6h3l5 4z"/>',
-    ondas:'<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
-    cruz:'<path d="m16 9 6 6M22 9l-6 6"/>',
-    micro:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
-    tachado:'<path d="M4 4l16 16"/>',
-};
 const _MARCA='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-const iconoAudio=(...partes)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${partes.map(x=>_ICONO_AUDIO[x]).join('')}</svg>`;
+const iconoAudio=nombre=>ico(nombre,{size:20});
 // La pestaña y la vista viven fuera de la función: cada StateChanged repinta
 // la página y sin esto se volvería siempre a Salida, o de Avanzado a Sonido.
 let pestanaSonido='salida';
@@ -1752,7 +1746,7 @@ export async function sound(c,vista){
         const salida=[];
         if(!out)salida.push(renderInfoItem('Sin dispositivo de audio','No se detectó ningún altavoz o auricular'));
         else salida.push(control('output','Volumen',out.volume,{on:out.muted},
-                iconoAudio('altavoz',...(out.muted?['cruz']:[])),iconoAudio('altavoz','ondas')),
+                iconoAudio(out.muted?'silencio':'altavoz'),iconoAudio('volumen')),
             lista((d.sinks||[]).filter(x=>conectado(x,d.defaultSink)),d.defaultSink,'salida'));
         // Balance y perfil se ajustan una vez y se olvidan: en la portada
         // pesaban tanto como el volumen, y el botón del perfil, con su nombre
@@ -1777,7 +1771,7 @@ export async function sound(c,vista){
         const microfonos=(d.sources||[]).filter(x=>!String(x.name||'').endsWith('.monitor')&&conectado(x,d.defaultSource));
         if(!input)entrada.push(renderInfoItem('Sin dispositivo de audio','No se detectó ningún micrófono'));
         else entrada.push(control('input','Volumen de entrada',input.volume,{on:input.muted},
-            iconoAudio('micro',...(input.muted?['tachado']:[])),iconoAudio('micro')),lista(microfonos,d.defaultSource,'entrada'));
+            iconoAudio(input.muted?'mic-off':'mic'),iconoAudio('mic')),lista(microfonos,d.defaultSource,'entrada'));
 
         const pest=(id,label)=>`<button type="button" class="bk-seg-btn${pestanaSonido===id?' active':''}" role="tab" aria-selected="${pestanaSonido===id}" data-pestana="${id}">${_tr(label)}</button>`;
         let h=renderHeader(titulo)+'<div class="audio-page">';
@@ -1790,7 +1784,7 @@ export async function sound(c,vista){
             // no es una aplicación que el usuario reconozca ni quiera ajustar.
             const apps=(d.apps||[]).filter(a=>!/^speech-dispatcher/.test(a.name||''));
             if(apps.length)h+=renderSection('Aplicaciones')+renderCard(apps.map(app=>
-                control(`app:${app.index}`,esc(app.name||'Aplicación'),app.volume,null,iconoAudio('altavoz'),iconoAudio('altavoz','ondas'))));
+                control(`app:${app.index}`,esc(app.name||'Aplicación'),app.volume,null,iconoAudio('altavoz'),iconoAudio('volumen'))));
             if(out&&escritorio)h+=renderSection('Efectos de sonido')+renderCard([
                 toggle('audio-feedback','Sonido al cambiar el volumen',escritorio.sonido_volumen!==false,'Con las teclas de volumen'),
                 ...(escritorio.sonidos_interfaz!==undefined?[toggle('audio-ui-sounds','Sonidos del sistema',escritorio.sonidos_interfaz!==false,'Al bloquear, desbloquear, hacer capturas e iniciar sesión')]:[]),

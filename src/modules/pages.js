@@ -132,7 +132,7 @@ export async function renderConexiones(c){
 async function renderEthernetDetailPage(c){
     window.clearPageIntervals?.();
     if(window.pushSubNav)window.pushSubNav(()=>renderConexiones(c));
-    const wireIcon=`<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="20" height="11" rx="2"/><path d="M6 9V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/><path d="M7 13h.01M11 13h.01M15 13h.01"/></svg>`;
+    const wireIcon=ico('red-cable',{size:30});
     c.innerHTML=renderHeader(_tr('Conexión por cable'))+
         `<div class="wifi-detail-hero">
             <div class="wifi-detail-icon">${wireIcon}</div>
@@ -168,7 +168,7 @@ async function renderEthernetDetailPage(c){
         document.getElementById('eth-details').innerHTML=rows.map(([l,v,copyable])=>
             `<div class="wifi-detail-row"${copyable?` data-copy="${esc(v)}" title="${_tr('Copiar')}"`:''}>
                 <span class="wifi-detail-label">${_tr(l)}</span>
-                <span class="wifi-detail-val"><span class="wd-val-txt">${esc(v)}</span>${copyable?'<svg class="wd-copy-hint" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>':''}</span>
+                <span class="wifi-detail-val"><span class="wd-val-txt">${esc(v)}</span>${copyable?ico('copy',{size:13,cls:'wd-copy-hint'}):''}</span>
             </div>`
         ).join('');
         document.querySelectorAll('#eth-details .wifi-detail-row[data-copy]').forEach(r=>{
@@ -211,7 +211,7 @@ export async function renderWifiPage(c,subscribe=true){
     h+=`<div class="detail-card">${renderRowItem('Ocultar redes sin nombre','Oculta las redes con SSID vacío',renderToggle('wifi-hide',ocultarSinNombre('bookos_wifi_hide_unnamed')))}</div>`;
     h+=renderSection(t('sec_current_net'));
     h+=`<div class="detail-card" id="wifi-current">${renderLoading('Obteniendo red...')}</div>`;
-    h+=`<div class="section-header-row"><p class="section-header" style="margin:0">Redes disponibles</p><button class="refresh-btn" id="btn-wifi-refresh" title="Buscar redes"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Buscar</button></div>`;
+    h+=`<div class="section-header-row"><p class="section-header" style="margin:0">Redes disponibles</p><button class="refresh-btn" id="btn-wifi-refresh" title="Buscar redes">${ico('rotate-cw')}Buscar</button></div>`;
     h+=`<div class="detail-card" id="wl">${renderLoading('Buscando...')}</div>`;
     c.innerHTML=h;
     if(_wifiCache)paintWifi(_wifiCache);
@@ -264,7 +264,7 @@ export async function renderBTPage(c,subscribe=true){
     </div>`;
     if(bt.enabled)h+=`<p class="conn-bt-hint">Busca dispositivos cercanos para emparejarlos con este equipo.</p>`;
     h+=`<div class="detail-card">${renderRowItem('Ocultar dispositivos sin nombre','Oculta los que solo muestran su dirección MAC',renderToggle('bt-hide',ocultarSinNombre('bookos_bt_hide_unnamed')))}</div>`;
-    h+=`<div class="section-header-row"><p class="section-header" style="margin:0">Dispositivos vinculados</p>${`<button class="refresh-btn" id="btn-bt-scan" title="Buscar dispositivos"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Escanear</button>`}</div>`;
+    h+=`<div class="section-header-row"><p class="section-header" style="margin:0">Dispositivos vinculados</p>${`<button class="refresh-btn" id="btn-bt-scan" title="Buscar dispositivos">${ico('rotate-cw')}Escanear</button>`}</div>`;
     h+=`<div class="detail-card" id="bl">${renderLoading('Cargando...')}</div>`;
     c.innerHTML=h;
     if(_btCache)paintBT(_btCache);
@@ -383,7 +383,7 @@ function paintWifi(status){
         });
     }catch(e){el.innerHTML=renderServiceError(e,'redes Wi-Fi');}
 }
-const WIFI_GEAR=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--tx2)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
+const WIFI_GEAR=`<span style="display:flex;color:var(--tx2)">${ico('settings',{size:20})}</span>`;
 function pedirClaveWifi(row,ssid){
     document.getElementById('wd')?.remove();
     const d=document.createElement('div');d.id='wd';d.className='wifi-dialog';
@@ -434,7 +434,7 @@ function paintBT(status){
                     <span class="conn-bt-sub">${d.connected?'Conectado':'Desconectado'}</span>
                 </div>
                 ${d.connected?`<button class="conn-gear-btn conn-bt-action" data-mac="${esc(d.mac)}" data-c="${d.connected}" data-paired="${d.paired}">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--tx2)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    ${WIFI_GEAR}
                 </button>`:''}
             </div>`).join('');
         el.querySelectorAll('.conn-bt-action').forEach(b=>{
@@ -506,7 +506,7 @@ async function renderWifiDetailPage(c,{ssid,security,band,active,autoconnect}){
     // Clear current page intervals and register sub-nav back callback
     window.clearPageIntervals?.();
     if(window.pushSubNav)window.pushSubNav(()=>renderWifiPage(c));
-    const bigIcon=`<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="#fff" stroke="none"/></svg>`;
+    const bigIcon=ico('wifi',{size:30});
     c.innerHTML=renderHeader(t('hdr_wifi_details'))+
         `<div class="wifi-detail-hero">
             <div class="wifi-detail-icon">${bigIcon}</div>
@@ -521,10 +521,10 @@ async function renderWifiDetailPage(c,{ssid,security,band,active,autoconnect}){
                 <div class="wifi-pw-actions">
                     <span class="wifi-pw-val" id="wd-pw">••••••••</span>
                     <button class="wifi-eye-btn" id="wd-eye" title="${_tr('Mostrar contraseña')}">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        ${ico('eye',{size:18})}
                     </button>
                     <button class="wifi-eye-btn" id="wd-copy-pw" title="${_tr('Copiar')}" style="display:none">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        ${ico('copy',{size:17})}
                     </button>
                 </div>
             </div>
@@ -557,7 +557,7 @@ async function renderWifiDetailPage(c,{ssid,security,band,active,autoconnect}){
         document.getElementById('wd-details').innerHTML=rows.map(([l,v,copyable])=>
             `<div class="wifi-detail-row"${copyable?` data-copy="${esc(v)}" title="${_tr('Copiar')}"`:''}>
                 <span class="wifi-detail-label">${_tr(l)}</span>
-                <span class="wifi-detail-val"><span class="wd-val-txt">${esc(v)}</span>${copyable?'<svg class="wd-copy-hint" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>':''}</span>
+                <span class="wifi-detail-val"><span class="wd-val-txt">${esc(v)}</span>${copyable?ico('copy',{size:13,cls:'wd-copy-hint'}):''}</span>
             </div>`
         ).join('');
         // Click-to-copy on rows with data-copy
@@ -2349,7 +2349,7 @@ export async function renderCuentas(c){
             <button type="button" class="acc-foto" id="acc-avatar-btn" title="${_tr('Cambiar foto')}" aria-label="${_tr('Cambiar foto')}">
                 ${av}
                 <span class="acc-foto-cambiar">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    ${ico('camara',{size:14})}
                 </span>
             </button>
             <div class="acc-hero-info">
@@ -2651,7 +2651,7 @@ const NOMBRES_DEDO={'right-index-finger':'Índice derecho','left-index-finger':'
     'right-middle-finger':'Corazón derecho','left-middle-finger':'Corazón izquierdo','right-ring-finger':'Anular derecho','left-ring-finger':'Anular izquierdo',
     'right-little-finger':'Meñique derecho','left-little-finger':'Meñique izquierdo'};
 // fingerprint de Lucide (BookOS-HIG), en línea para que tome el color del texto.
-const HUELLA_SVG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>`;
+const HUELLA_SVG=ico('fingerprint',{size:24});
 export async function renderHuella(c){
     const titulo='Huella y contraseña';
     c.innerHTML=renderHeader(titulo)+renderSkeleton(3);
@@ -3563,8 +3563,8 @@ return desktop.advanced(c);
 // ════════════════════════════════════════════════════════════════════════
 // ── Dispositivos conectados ────────────────────────────────────────────
 // ════════════════════════════════════════════════════════════════════════
-const _SVG_HEADPHONES=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`;
-const _SVG_SHARE=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`;
+const _SVG_HEADPHONES=ico('auriculares',{size:22});
+const _SVG_SHARE=ico('share-2',{size:22});
 
 // Helper for Dispositivos rows with icon
 function _devRow({id='',icon,iconColor='var(--tx2)',title,subtitle,subtitleId='',right='',extraClass='',extraStyle=''}){
@@ -3830,15 +3830,16 @@ async function _renderBudsDetail(c, device){
         earbudR:_bimg(_BUDS_ART.r),
         case:_caseIcoHtml(_caseColor),
         hero:`<img src="./assets/${_BUDS_ART.hero}" class="buds-model-icon${_BUDS_ART.hero.endsWith('.png')?' buds-keep-color':''}" style="width:168px;height:112px;object-fit:contain" alt="${esc(device.name||'Buds')}">`,
-        eq:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2"/><circle cx="6" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="8" r="1.8" fill="currentColor"/><circle cx="18" cy="16" r="1.8" fill="currentColor"/></svg>',
-        touch:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V6a2 2 0 0 1 4 0v7"/><path d="M13 9a2 2 0 0 1 4 0v5"/><path d="M17 11a2 2 0 0 1 2 2v4a5 5 0 0 1-5 5h-2a5 5 0 0 1-4.3-2.5L5 15"/><path d="M9 11a2 2 0 0 0-2 2v1"/></svg>',
+        eq:ico('ecualizador',{size:22}),
+        oidos:ico('buds',{size:22}),
+        touch:ico('toque',{size:22}),
         voice:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
-        conn:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>',
+        conn:ico('bluetooth',{size:22}),
         adv:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.5 5.5L20 8.5l-4 4 1 5.5L12 15.5 7 18l1-5.5-4-4 5.5-1z"/></svg>',
         a11y:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="1.8"/><path d="M5 8l7 2 7-2M12 10v5l-3 6M12 15l3 6"/></svg>',
-        find:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.3-4.3"/></svg>',
+        find:ico('buscar',{size:22}),
         diag:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>',
-        about:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>',
+        about:ico('info',{size:22}),
         chevron:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
     };
 
@@ -4015,7 +4016,7 @@ async function _renderBudsDetail(c, device){
     // propio (bookos-budsd) no los tiene.
     h+=_sCard([
         _sRow('Administrar conexiones','','buds-row-conn',_ICO.conn),
-        _sRow('Adaptar a tus oídos','','buds-row-fit',_ICO.eq),
+        _sRow('Adaptar a tus oídos','','buds-row-fit',_ICO.oidos),
         ...(gbcAvail?[_sRow('Buscar mis auriculares','','buds-row-find',_ICO.find)]:[]),
     ]);
     h+=_sCard([_sRow('Acerca de los auriculares','','buds-row-about',_ICO.about)]);
@@ -4515,7 +4516,7 @@ export async function renderDispositivos(c){
         return `<span style="color:var(--tx2)">Desconectado</span>`;
     }
 
-    const _SVG_SCAN=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+    const _SVG_SCAN=ico('rotate-cw',{size:15});
 
     let h=renderHeader(t('hdr_devices'));
 
@@ -4578,7 +4579,7 @@ export async function renderDispositivos(c){
         if(!btn||scanning)return;
         scanning=true;
         btn.disabled=true;
-        btn.innerHTML=`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="animation:spin .8s linear infinite"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Buscando…`;
+        btn.innerHTML=`<span style="display:flex;animation:spin .8s linear infinite">${_SVG_SCAN}</span>Buscando…`;
         try{await tauriInvoke('bluetooth_scan');}catch(e){}
         // Refresh list after 7s (scan runs for 6s)
         setTimeout(()=>renderDispositivos(c),7000);
@@ -4732,7 +4733,7 @@ export async function renderEnergyAdvanced(c){
 // La pantalla que se está configurando. Fuera de la función para que
 // sobreviva a los repintados que siguen a cada cambio.
 let _bkSel=null;
-const _SOL=r=>`<svg viewBox="0 0 24 24" width="${r}" height="${r}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`;
+const _SOL=r=>ico('brillo',{size:r});
 
 /// Las escalas que salen como miniatura y cuál se recomienda.
 ///

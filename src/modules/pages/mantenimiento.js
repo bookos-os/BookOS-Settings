@@ -100,7 +100,7 @@ function medidores(r,bat){
     const d=r.disco,usado=usadoDisco(d),m=r.memoria,usadaMem=m.total-m.disponible;
     const nivel=nivelDisco(d);
     const estadoBat={charging:'Cargando','fully-charged':'Cargada',discharging:'Con batería'}[bat?.state];
-    return (bat?medidor({id:'mt-bat',icono:'battery-medium',etiqueta:'Batería',valor:`${bat.percentage} %`,detalle:_tr(estadoBat),pct:Number(bat.percentage)}):'')
+    return (bat?medidor({id:'mt-bat',icono:'battery',etiqueta:'Batería',valor:`${bat.percentage} %`,detalle:_tr(estadoBat),pct:Number(bat.percentage)}):'')
         +medidor({id:'mt-disco',icono:'hard-drive',etiqueta:'Almacenamiento',valor:`${porcentaje(usado,d.total)} % ${_tr('usado')}`,detalle:`${bytes(usado)} / ${bytes(d.total)}`,pct:porcentaje(usado,d.total),tono:nivel==='bien'?'':nivel})
         +medidor({id:'mt-mem',icono:'memory-stick',etiqueta:'Memoria',valor:`${porcentaje(usadaMem,m.total)} % ${_tr('usado')}`,detalle:`${bytes(usadaMem)} / ${bytes(m.total)}`,pct:porcentaje(usadaMem,m.total)});
 }

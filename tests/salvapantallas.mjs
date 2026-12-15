@@ -18,7 +18,7 @@ function preparar(invoke){
         renderHeader:String,renderSkeleton:()=>'',renderInfoItem:(...p)=>p.join(' '),
         renderCard:filas=>filas.join(''),renderRowItem:()=>'',renderToggle:()=>'',
         renderNavRow:()=>'',renderSection:()=>'',chevron:()=>'',setupToggle(){},
-        toast:e=>avisos.push(e),
+        toast:e=>avisos.push(e),ico:()=>'',
         document:{createElement(){const img={};imagenes.push(img);return img;}},
     });
     vm.runInContext(source,contexto);
