@@ -863,7 +863,7 @@ export async function renderBateria(c){
                 _sincronizarPerfilEnergetico(sysProfile);
                 // Sync límite de carga si no lo está arrastrando el usuario
                 const sliderEl=document.getElementById('cl');
-                if(sliderEl&&document.activeElement!==sliderEl){
+                if(bprot2&&sliderEl&&!sliderEl.disabled&&document.activeElement!==sliderEl){
                     const sysLimit=hw2.charge_limit?parseInt(hw2.charge_limit):100;
                     if(parseInt(sliderEl.value)!==sysLimit){
                         sliderEl.value=sysLimit;
@@ -900,32 +900,20 @@ export async function renderBateria(c){
     },5000);
 }
 
-// Charge-limit writes need the same authentication path as the other hardware
-// controls. Cache the password only for this running Settings process so a
-// slider does not open a password dialog for every pixel of movement.
-let _chargeLimitPassword=null;
-let _chargeLimitAuthPromise=null;
 async function applyChargeLimit(limit){
-    const args={limit:Number(limit)};
-    if(_chargeLimitPassword)args.password=_chargeLimitPassword;
-    let result=JSON.parse(await tauriInvoke('set_charge_limit',args));
-    if(!result.needs_auth)return result;
-    if(!_chargeLimitAuthPromise){
-        _chargeLimitAuthPromise=(async()=>{
-            const auth=await window.promptAuth?.({
-                title:'Permisos para proteger la batería',
-                description:'BookOS necesita autorización para escribir el límite de carga del firmware.',
-                confirmLabel:'Autorizar',verifyPassword:false,allowFingerprint:true,
-            });
-            if(!auth?.password)return null;
-            // Con huella no hay contraseña que recordar: sudo guarda la credencial un rato.
-            if(auth.method==='password')_chargeLimitPassword=auth.password;
-            return auth.password;
-        })().finally(()=>{_chargeLimitAuthPromise=null;});
+    let result=JSON.parse(await tauriInvoke('set_charge_limit',{limit}));
+    if(result.needs_auth){
+        const password=await showRootAuth('Permisos para proteger la batería',
+            'BookOS necesita autorización para escribir el límite de carga del firmware.');
+        if(password===null)throw new Error(_tr('Autorización cancelada'));
+        result=JSON.parse(await tauriInvoke('set_charge_limit',{limit,password}));
     }
-    const password=await _chargeLimitAuthPromise;
-    if(!password)return result;
-    return JSON.parse(await tauriInvoke('set_charge_limit',{limit:Number(limit),password}));
+    if(!result.ok)throw new Error(result.error||_tr('No se pudo aplicar el límite'));
+    _icInvalidate('check_hw_features');
+}
+
+function etiquetaProteccionBateria(activa,limite){
+    return _tr(activa?(limite>=100?'Máxima':`Hasta el ${limite}%`):'Limita carga para alargar vida útil');
 }
 
 async function _renderBateriaContent(c){
@@ -936,8 +924,9 @@ async function _renderBateriaContent(c){
     let savedChargeLimit=80;
     let chargingInfo={ok:false};
     let cfg=null;
+    let ciclos='';
     try{
-        const [settingsBatch, batRaw, gbRaw, histRaw, chgRaw, perfRaw, accRaw, cfgRaw] = await Promise.all([
+        const [settingsBatch, batRaw, gbRaw, histRaw, chgRaw, perfRaw, accRaw, cfgRaw, batSysfs] = await Promise.all([
             tauriInvoke('get_settings_batch',{keys:['BatteryProtection','ShowBatteryPercent','ChargeLimit']}).then(JSON.parse).catch(()=>({})),
             tauriInvoke('get_battery_status').then(JSON.parse).catch(()=>bat),
             ci('check_hw_features').then(JSON.parse).catch(()=>gb),
@@ -946,8 +935,10 @@ async function _renderBateriaContent(c){
             tauriInvoke('get_power_profile_history').then(JSON.parse).catch(()=>[]),
             tauriInvoke('get_power_actions').then(JSON.parse).catch(()=>({})),
             tauriInvoke('bookos_get_config').then(JSON.parse).catch(()=>null),
+            ci('get_battery_sysfs').then(JSON.parse).catch(()=>null),
         ]);
         bat=batRaw; gb=gbRaw; hist=histRaw; chargingInfo=chgRaw; perfiles=perfRaw; bajo=accRaw.bajo??20; cfg=cfgRaw;
+        ciclos=batSysfs?.cycle_count??'';
         bprot=(settingsBatch.BatteryProtection??'false')==='true';
         // La verdad es panel.conf: es lo que lee el widget del panel.
         showpct=cfg?.bateria_porcentaje??true;
@@ -999,15 +990,15 @@ async function _renderBateriaContent(c){
     h+=`<div class="bat-sub-line"><span class="bat-sub">${_estadoBateriaTexto(pct,bat.state,chargeLimit)}</span><span class="bat-full-info">${erate>0?` · ${_tr(`Consumo: ${erate.toFixed(1)} W`)}`:''}</span></div>`;
     // Battery bar: siempre verde (#30CF00), marcador de límite si hay protección
     const fillColor='green';
-    const limitMarker=bprot&&chargeLimit<100?`<div class="bat-limit-zone" style="left:${chargeLimit}%" title="${_tr('Límite')}: ${chargeLimit}%"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="var(--green)" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path fill="none" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.6 2.6 4.6-5"/></svg></div>`:'';
+    const limitMarker=`<div class="bat-limit-zone" style="left:${chargeLimit}%;${chargeLimit>=100?'display:none':''}" title="${_tr('Límite')}: ${chargeLimit}%"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="var(--green)" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path fill="none" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.6 2.6 4.6-5"/></svg></div>`;
     h+=`<div class="bat-level-bar">${limitMarker}<div class="bat-level-fill ${fillColor}" style="width:${pct}%"></div></div>`;
     h+=`</div>`;
 
     // Ajustes ANTES del gráfico
     {
-        const bprotLabel=bprot?(chargeLimit>=100?'Máxima':`Hasta el ${chargeLimit}%`):'';
         h+=renderCard([
-            renderRowItem('Protección de la batería',bprotLabel?`<span style="color:var(--blue)">${bprotLabel}</span>`:'Limita carga para alargar vida útil',renderToggle('bprot',bprot)),
+            renderRowItem('Protección de la batería',etiquetaProteccionBateria(bprot,chargeLimit),renderToggle('bprot',bprot))
+                .replace('class="ds"',`class="ds" id="bprot-desc" data-custom="1" style="color:${bprot?'var(--blue)':''}"`),
             `<div id="bprot-limit-section"${bprot?'':' style="display:none"'} style="padding:2px 20px 12px">${renderSlider('cl',savedChargeLimit,50,100)}</div>`,
         ]);
     }
@@ -1036,7 +1027,10 @@ async function _renderBateriaContent(c){
     // ── Stats for the popup (opened from the 3-dot header button) ───────────
     const _statRows=(()=>{
         const healthColor=health>=80?'var(--green)':health>=60?'#ff9500':'var(--red)';
-        const rows=[{label:_tr('Salud'),val:`${health}%`,color:healthColor}];
+        const rows=[
+            {label:_tr('Ciclos de carga'),val:/^\d+$/.test(ciclos)?ciclos:_tr('No disponible')},
+            {label:_tr('Salud'),val:`${health}%`,color:healthColor},
+        ];
         rows.push({label:_tr('Nivel actual'),val:`${pct}%`});
         if(erate>0) rows.push({label:_tr('Consumo actual'),val:`${erate.toFixed(1)} W`});
         if(ef>0&&efd>0){
@@ -1187,32 +1181,30 @@ async function _renderBateriaContent(c){
         renderEnergyAdvanced(c);
     });
 
-    setupToggle('bprot',async a=>{
-        const section=document.getElementById('bprot-limit-section');
-        if(section)section.style.display=a?'':'none';
-        const currentLimit=parseInt(document.getElementById('cl')?.value)||80;
-        await Promise.all([
-            setSetting('BatteryProtection',a?'true':'false'),
-            setSetting('ChargeLimit',String(currentLimit)),
-        ]);
-        if(a){
-            try{
-                const r=await applyChargeLimit(currentLimit);
-                if(!r.ok){
-                    await setSetting('BatteryProtection','false');
-                    if(section)section.style.display='none';
-                    const toggle=document.querySelector('[data-toggle="bprot"]');
-                    toggle?.classList.remove('active');
-                    toggle?.setAttribute('aria-checked','false');
-                    throw new Error(r.needs_auth?'Autorización cancelada':(r.error||'No se pudo aplicar el límite'));
-                }
-                toast(`Protección activa: hasta el ${currentLimit}%`,'✓');
-            }catch(e){toast(`No se pudo aplicar el límite de carga: ${e.message}`,'❌');}
-        } else {
-            try{
-                const r=await applyChargeLimit(100);
-                toast(r.ok?'Carga ilimitada':(r.needs_auth?'No se cambió el límite: autorización cancelada':`No se pudo quitar el límite (${r.error||'error'})`),r.ok?'✓':'❌');
-            }catch(e){toast('No se pudo quitar el límite de carga','❌');}
+    const controlProteccion=c.querySelector('[data-toggle="bprot"]');
+    const controlLimite=c.querySelector('#cl');
+    const reflejarLimite=(activa,limite)=>{
+        c.querySelector('#bprot-limit-section').style.display=activa?'':'none';
+        const desc=c.querySelector('#bprot-desc');
+        desc.textContent=etiquetaProteccionBateria(activa,limite);
+        desc.style.color=activa?'var(--blue)':'';
+        const marcador=c.querySelector('.bat-limit-zone');
+        marcador.style.left=`${limite}%`;
+        marcador.style.display=limite<100?'':'none';
+        marcador.title=`${_tr('Límite')}: ${limite}%`;
+    };
+    setupToggle('bprot',async activa=>{
+        controlLimite.disabled=true;
+        try{
+            const limite=activa?savedChargeLimit:100;
+            await applyChargeLimit(limite);
+            await setSetting('BatteryProtection',String(activa));
+            reflejarLimite(activa,limite);
+            toast(activa?`Protección activa: hasta el ${limite}%`:'Carga ilimitada','✓');
+        }catch(e){
+            throw `${_tr(activa?'No se pudo aplicar el límite de carga':'No se pudo quitar el límite de carga')}: ${e.message}`;
+        }finally{
+            controlLimite.disabled=false;
         }
     });
     // Se registran al abrir el diálogo ⋮ (ver abajo): los interruptores viven allí.
@@ -1273,18 +1265,25 @@ async function _renderBateriaContent(c){
     if(gb.charge_limit_supported){
         setupSlider('cl',async v=>{
             const lim=parseInt(v);
-            // Keep umbral text in sync while dragging
-            const umbral=document.getElementById('umbral-val');
-            if(umbral)umbral.textContent=lim<100?`${lim}% (protección activa)`:'100% (sin límite)';
+            controlLimite.disabled=true;
+            controlProteccion.disabled=true;
             try{
-                const r=await applyChargeLimit(lim);
-                if(!r.ok)throw new Error(r.needs_auth?'Autorización cancelada':(r.error||'error'));
+                await applyChargeLimit(lim);
                 await setSetting('ChargeLimit',String(lim));
+                savedChargeLimit=lim;
+                reflejarLimite(true,lim);
                 toast(`Límite de carga: ${lim}%`,'🔋');
                 // Notifica al applet vía IPC
                 const curProfile=document.getElementById('bat-energy-profile')?.dataset.mode||'balanced';
                 _emitIpcState(curProfile,lim);
-            }catch(e){toast('Error al aplicar límite de carga','❌');}
+            }catch(e){
+                controlLimite.value=savedChargeLimit;
+                controlLimite.dispatchEvent(new Event('input'));
+                toast(`${_tr('No se pudo aplicar el límite de carga')}: ${e.message}`,'❌');
+            }finally{
+                controlLimite.disabled=false;
+                controlProteccion.disabled=false;
+            }
         });
     }
 

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2880" height="500" viewBox="0 0 2880 500">
-  <title>BookOS 0.7 Albera · Beta</title>
+  <title>BookOS 0.7 Albera · Dev</title>
   <desc>Cabecera panorámica basada en el fondo Albera. BookOS · LicenseRef-BookOS.</desc>
   <defs>
     <linearGradient id="luz-del-cielo" gradientUnits="userSpaceOnUse" x1="750" y1="0" x2="2800" y2="345">
-      <stop offset="0" stop-color="#32141e" stop-opacity="1" />
-      <stop offset="0.53" stop-color="#4d2834" stop-opacity="1" />
-      <stop offset="1" stop-color="#a76965" stop-opacity="1" />
+      <stop offset="0" stop-color="#382119" stop-opacity="1" />
+      <stop offset="0.53" stop-color="#563522" stop-opacity="1" />
+      <stop offset="1" stop-color="#b78248" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="entrada-del-paisaje" gradientUnits="userSpaceOnUse" x1="740" y1="0" x2="1350" y2="0">
       <stop offset="0" stop-color="#fff" stop-opacity="0" />
@@ -17,37 +17,37 @@
       <rect width="2880" height="500" fill="url(#entrada-del-paisaje)" />
     </mask>
     <linearGradient id="luz-remota" gradientUnits="userSpaceOnUse" x1="600" y1="420" x2="1340" y2="660">
-      <stop offset="0" stop-color="#80525e" stop-opacity="1" />
-      <stop offset="1" stop-color="#aa736b" stop-opacity="1" />
+      <stop offset="0" stop-color="#89694d" stop-opacity="1" />
+      <stop offset="1" stop-color="#b98f5d" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="luz-lejana" gradientUnits="userSpaceOnUse" x1="320" y1="400" x2="1280" y2="600">
-      <stop offset="0" stop-color="#69404c" stop-opacity="1" />
-      <stop offset="1" stop-color="#955b5a" stop-opacity="1" />
+      <stop offset="0" stop-color="#74543c" stop-opacity="1" />
+      <stop offset="1" stop-color="#a7814e" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="luz-mar" gradientUnits="userSpaceOnUse" x1="660" y1="588" x2="1380" y2="544">
-      <stop offset="0" stop-color="#955f61" stop-opacity="1" />
-      <stop offset="1" stop-color="#bf8073" stop-opacity="1" />
+      <stop offset="0" stop-color="#a67d50" stop-opacity="1" />
+      <stop offset="1" stop-color="#d7ad65" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="luz-este" gradientUnits="userSpaceOnUse" x1="600" y1="690" x2="1460" y2="532">
-      <stop offset="0" stop-color="#633641" stop-opacity="1" />
-      <stop offset="1" stop-color="#895457" stop-opacity="1" />
+      <stop offset="0" stop-color="#765138" stop-opacity="1" />
+      <stop offset="1" stop-color="#a97445" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="luz-banco1" gradientUnits="userSpaceOnUse" x1="800" y1="514" x2="800" y2="646">
-      <stop offset="0" stop-color="#cd9684" stop-opacity="0" />
-      <stop offset="0.5" stop-color="#cd9684" stop-opacity="0.19" />
-      <stop offset="1" stop-color="#cd9684" stop-opacity="0" />
+      <stop offset="0" stop-color="#e2bc80" stop-opacity="0" />
+      <stop offset="0.5" stop-color="#e2bc80" stop-opacity="0.19" />
+      <stop offset="1" stop-color="#e2bc80" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="luz-macizo" gradientUnits="userSpaceOnUse" x1="260" y1="310" x2="1120" y2="638">
-      <stop offset="0" stop-color="#4c2635" stop-opacity="1" />
-      <stop offset="1" stop-color="#77424e" stop-opacity="1" />
+      <stop offset="0" stop-color="#503526" stop-opacity="1" />
+      <stop offset="1" stop-color="#895e39" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="luz-ladera" gradientUnits="userSpaceOnUse" x1="220" y1="570" x2="1120" y2="835">
-      <stop offset="0" stop-color="#381d2b" stop-opacity="1" />
-      <stop offset="1" stop-color="#633542" stop-opacity="1" />
+      <stop offset="0" stop-color="#38271f" stop-opacity="1" />
+      <stop offset="1" stop-color="#714d35" stop-opacity="1" />
     </linearGradient>
     <linearGradient id="luz-valle" gradientUnits="userSpaceOnUse" x1="550" y1="1010" x2="1530" y2="751">
-      <stop offset="0" stop-color="#291522" stop-opacity="1" />
-      <stop offset="1" stop-color="#4d2634" stop-opacity="1" />
+      <stop offset="0" stop-color="#291f1a" stop-opacity="1" />
+      <stop offset="1" stop-color="#513828" stop-opacity="1" />
     </linearGradient>
   </defs>
   <rect width="2880" height="500" fill="url(#luz-del-cielo)" />

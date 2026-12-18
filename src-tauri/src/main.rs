@@ -989,15 +989,14 @@ fn detect_book_model() -> Option<String> {
     }
     format!(r#"{{"ok":true,"governor":"{}","cpus_changed":{}}}"#, gov, gov_changed)
 }
-/// Set the battery charge threshold and verify the value the kernel accepted.
-///
-/// The sysfs file is normally writable through `bookos-hw-perms.service` and
-/// the `power` group.  A stock install may not have that optional service yet,
-/// so the UI can provide a password for one privileged write instead of
-/// silently showing 80% while the firmware remains at 100%.
+/// Si faltan permisos de escritura, el diálogo puede autorizar el cambio
+/// con contraseña o con la credencial que dejó la huella en sudo.
 #[tauri::command] async fn set_charge_limit(limit: u32, password: Option<String>) -> String {
     use tokio::io::AsyncWriteExt;
     let end_limit = limit.clamp(50, 100);
+    let valor = end_limit.to_string();
+    let correcto = format!(r#"{{"ok":true,"limit":{}}}"#, end_limit);
+    let rechazado = r#"{"ok":false,"error":"El hardware no aceptó el límite solicitado"}"#;
     let bat_paths = [
         "/sys/class/power_supply/BAT0/charge_control_end_threshold",
         "/sys/class/power_supply/BAT1/charge_control_end_threshold",
@@ -1005,18 +1004,25 @@ fn detect_book_model() -> Option<String> {
     ];
     for p in &bat_paths {
         if std::path::Path::new(p).exists() {
-            let direct = fs::write(p, end_limit.to_string());
-            let accepted = || read(p).trim() == end_limit.to_string();
-            if direct.is_ok() && accepted() {
-                return format!(r#"{{"ok":true,"limit":{}}}"#, end_limit);
+            let aceptado = || read(p) == valor;
+            if aceptado() {
+                return correcto;
+            }
+            match fs::write(p, &valor) {
+                Ok(()) => return if aceptado() { correcto } else { rechazado.into() },
+                Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {}
+                Err(e) => return serde_json::json!({"ok":false,"error":e.to_string()}).to_string(),
             }
 
-            let pw = match password.as_deref().filter(|s| !s.is_empty()) {
+            let pw = match password.as_deref() {
                 Some(pw) => pw,
                 None => return format!(r#"{{"ok":false,"needs_auth":true,"limit":{},"error":"Se requieren permisos para modificar el límite de carga"}}"#, end_limit),
             };
+            // Con sudo sin contraseña, stdin queda intacto. Pasar el valor como
+            // argumento evita que se intente escribir la contraseña en sysfs.
             let mut child = match Command::new("sudo")
-                .args(["-S", "-p", "", "tee", p])
+                .args([sudo_k(pw), "-S", "-p", "", "--", "sh", "-c",
+                    r#"printf '%s\n' "$1" > "$2""#, "sh", &valor, p])
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::piped())
@@ -1026,22 +1032,22 @@ fn detect_book_model() -> Option<String> {
                 Err(e) => return format!(r#"{{"ok":false,"error":"{}"}}"#, esc(&e.to_string())),
             };
             if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(format!("{}{}\n", pw_line(&pw), end_limit).as_bytes()).await;
+                let _ = stdin.write_all(pw_line(pw).as_bytes()).await;
             }
             return match child.wait_with_output().await {
-                Ok(output) if output.status.success() && accepted() => {
-                    // Best effort: the adaptive timer uses this same value.
+                Ok(output) if output.status.success() && aceptado() => {
+                    // El temporizador de carga adaptativa lee este mismo límite.
                     if let Ok(()) = fs::create_dir_all("/etc/bookos") {
-                        let _ = fs::write("/etc/bookos/charge_limit", end_limit.to_string());
+                        let _ = fs::write("/etc/bookos/charge_limit", &valor);
                     }
-                    format!(r#"{{"ok":true,"limit":{}}}"#, end_limit)
+                    correcto
                 }
                 Ok(output) => {
                     let err = String::from_utf8_lossy(&output.stderr);
                     if err.trim().is_empty() {
-                        r#"{"ok":false,"error":"El hardware no aceptó el límite solicitado"}"#.into()
+                        rechazado.into()
                     } else {
-                        format!(r#"{{"ok":false,"error":"{}"}}"#, esc(err.trim()))
+                        serde_json::json!({"ok":false,"error":err.trim()}).to_string()
                     }
                 }
                 Err(e) => format!(r#"{{"ok":false,"error":"{}"}}"#, esc(&e.to_string())),

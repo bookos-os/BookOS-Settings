@@ -1,0 +1,14 @@
+/home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/34488f37e1e7bddc/out/thiserror-34488f37e1e7bddc.d: /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/lib.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/aserror.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/display.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/var.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/private.rs /home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/bd88199a0b8502ba/out/private.rs
+
+/home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/34488f37e1e7bddc/out/libthiserror-34488f37e1e7bddc.rlib: /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/lib.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/aserror.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/display.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/var.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/private.rs /home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/bd88199a0b8502ba/out/private.rs
+
+/home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/34488f37e1e7bddc/out/libthiserror-34488f37e1e7bddc.rmeta: /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/lib.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/aserror.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/display.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/var.rs /home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/private.rs /home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/bd88199a0b8502ba/out/private.rs
+
+/home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/lib.rs:
+/home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/aserror.rs:
+/home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/display.rs:
+/home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/var.rs:
+/home/eve/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.21/src/private.rs:
+/home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/bd88199a0b8502ba/out/private.rs:
+
+# env-dep:OUT_DIR=/home/eve/Descargas/BookOS/BookOS-Settings/src-tauri/bookshare/target/release/build/thiserror/bd88199a0b8502ba/out
