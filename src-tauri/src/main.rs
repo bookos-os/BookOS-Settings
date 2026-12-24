@@ -28,6 +28,7 @@ mod bookshare;
 mod system_extras;
 mod bookos_desktop;
 mod system_client;
+mod datos_red;
 mod system_settings;
 
 // ── Estado global de actualización ───────────────────────────────────────────
@@ -73,6 +74,23 @@ async fn run_timeout(cmd: &str, args: &[&str], timeout_ms: u64) -> String {
         }
         Err(_) => String::new(),
     }
+}
+/// Como `run_timeout`, pero distingue «no hay nada» de «no se pudo mirar»:
+/// aquella devuelve texto vacío (o stderr) en los dos casos y un fallo de red
+/// acababa en pantalla como «al día». `vale` son los códigos de salida buenos.
+async fn run_comprobado(cmd: &str, args: &[&str], timeout_ms: u64, vale: &[i32]) -> Result<String, String> {
+    let salida = Command::new(cmd).args(args)
+        .stdin(std::process::Stdio::null())
+        // Al vencer el plazo se suelta el futuro; sin esto dnf seguiría corriendo.
+        .kill_on_drop(true)
+        .output();
+    let salida = tokio::time::timeout(std::time::Duration::from_millis(timeout_ms), salida).await
+        .map_err(|_| format!("{cmd}: sin respuesta en {} s", timeout_ms / 1000))?
+        .map_err(|e| format!("{cmd}: {e}"))?;
+    if salida.status.code().is_some_and(|c| vale.contains(&c)) {
+        return Ok(String::from_utf8_lossy(&salida.stdout).trim().to_string());
+    }
+    Err(format!("{cmd} ({}): {}", salida.status, String::from_utf8_lossy(&salida.stderr).trim()))
 }
 fn read(p: &str) -> String { fs::read_to_string(p).unwrap_or_default().trim().to_string() }
 fn esc(s: &str) -> String { s.replace('\\',"\\\\").replace('"',"\\\"").replace('\n',"\\n").replace('\r',"") }
@@ -499,6 +517,67 @@ async fn set_bookos_repo(enable: bool) -> String {
         Ok(o) if o.status.success() => r#"{"ok":true}"#.into(),
         Ok(o) => format!(r#"{{"ok":false,"error":"{}"}}"#, esc(String::from_utf8_lossy(&o.stderr).trim())),
         Err(e) => format!(r#"{{"ok":false,"error":"{}"}}"#, esc(&e.to_string())),
+    }
+}
+
+// ── Gestos táctiles (paquete opcional bookos-extras) ─────────────────────
+/// actualizar.sh lo deja en /usr/local y el RPM en /usr/bin: gana el local,
+/// igual que en la unidad de systemd.
+fn binario_extras() -> Option<&'static str> {
+    ["/usr/local/bin/bookos-extras", "/usr/bin/bookos-extras"].into_iter()
+        .find(|p| std::path::Path::new(p).exists())
+}
+
+#[tauri::command]
+async fn get_gestos_tactiles() -> String {
+    let Some(bin) = binario_extras() else {
+        let instalable = std::path::Path::new(BOOKOS_REPO_PATH).exists();
+        return format!(r#"{{"instalado":false,"instalable":{instalable},"activo":false}}"#);
+    };
+    let activo = run_comprobado(bin, &["status"], 3000, &[0]).await
+        .is_ok_and(|s| s.ends_with(": activado"));
+    format!(r#"{{"instalado":true,"instalable":false,"activo":{activo}}}"#)
+}
+
+async fn activar_gestos(enable: bool) -> Result<(), String> {
+    let bin = binario_extras().ok_or("Los gestos táctiles no están instalados")?;
+    run_comprobado(bin, &[if enable { "enable" } else { "disable" }], 3000, &[0]).await?;
+    if enable {
+        // Recién instalado, systemd aún no conoce la unidad, y sin arrancarla
+        // aquí los gestos no llegarían hasta volver a iniciar sesión.
+        run_comprobado("systemctl", &["--user", "daemon-reload"], 10_000, &[0]).await?;
+        run_comprobado("systemctl", &["--user", "start", "bookos-extras.service"], 10_000, &[0]).await?;
+    }
+    Ok(())
+}
+
+fn resultado_json(r: Result<(), String>) -> String {
+    match r {
+        Ok(()) => r#"{"ok":true}"#.into(),
+        Err(e) => format!(r#"{{"ok":false,"error":"{}"}}"#, esc(&e)),
+    }
+}
+
+#[tauri::command]
+async fn set_gestos_tactiles(enable: bool) -> String {
+    resultado_json(activar_gestos(enable).await)
+}
+
+#[tauri::command]
+async fn install_gestos_tactiles() -> String {
+    // Se mira antes de pedir la contraseña: pedirla para acabar diciendo que
+    // el paquete no existe es peor que esperar un momento.
+    match run_comprobado("dnf", &["-q", "--repo=bookos", "repoquery", "bookos-extras"], 60_000, &[0]).await {
+        Ok(s) if s.is_empty() => return r#"{"ok":false,"error":"Los gestos táctiles todavía no están disponibles para descargar"}"#.into(),
+        Ok(_) => {}
+        Err(_) => return r#"{"ok":false,"error":"No se pudo consultar el repositorio de BookOS"}"#.into(),
+    }
+    match Command::new("pkexec").args(["dnf", "install", "-y", "--enable-repo=bookos", "bookos-extras"]).output().await {
+        Ok(o) if o.status.success() => resultado_json(activar_gestos(true).await),
+        // 126: se cerró el aviso de contraseña. No es un fallo que contar.
+        Ok(o) if o.status.code() == Some(126) => r#"{"ok":false,"cancelado":true}"#.into(),
+        Ok(o) => resultado_json(Err(String::from_utf8_lossy(&o.stderr).trim().to_string())),
+        Err(e) => resultado_json(Err(e.to_string())),
     }
 }
 
@@ -2273,13 +2352,34 @@ fn detect_pkg_mgr() -> &'static str {
     format!(r#"{{"manager":"{}"}}"#, detect_pkg_mgr())
 }
 
+/// Los (nombre, versión) de `dnf check-update`. La usan la página y el aviso del
+/// servicio: cada uno contaba a su manera y el aviso sumaba la cabecera
+/// «Upgrades» de dnf5 (18 en vez de 17).
+fn paquetes_dnf(salida: &str) -> Vec<(&str, &str)> {
+    // The upgrade list ends at a blank line or the "Obsoleting Packages"
+    // section; take_while stops there so obsoleted pkgs aren't counted as
+    // updates. Skip indented continuation lines and any "Last metadata…".
+    salida.lines()
+        .take_while(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with("Obsoleting") })
+        .filter(|l| l.starts_with(|c: char| c.is_ascii_alphanumeric()) && !l.starts_with("Last"))
+        // Un paquete real trae nombre.arch, versión y repo; la cabecera, una palabra.
+        .filter_map(|l| {
+            let mut campos = l.split_whitespace();
+            let (paquete, version, _repo) = (campos.next()?, campos.next()?, campos.next()?);
+            // Token is "name.arch" — strip only the trailing arch segment
+            // (rsplit) so versioned names like python3.11 survive.
+            Some((paquete.rsplit_once('.').map_or(paquete, |(n, _)| n), version))
+        })
+        .collect()
+}
 #[tauri::command] async fn check_system_updates(force: Option<bool>) -> Result<String, String> {
     if !force.unwrap_or(false) { if let Some(c) = cache_get("sys") { return Ok(c); } }
     let mgr = detect_pkg_mgr();
     // Output normalised to {name, old, new}
     let pkgs: Vec<String> = match mgr {
         "pacman" => {
-            let u = run("checkupdates", &[]).await;
+            // Sale con 2 si no hay nada y 1 si falló.
+            let u = run_comprobado("checkupdates", &[], 60_000, &[0, 2]).await?;
             u.lines().filter(|l| !l.is_empty()).take(100).map(|l| {
                 let p: Vec<&str> = l.split_whitespace().collect();
                 format!(r#"{{"name":"{}","old":"{}","new":"{}"}}"#,
@@ -2287,32 +2387,17 @@ fn detect_pkg_mgr() -> &'static str {
             }).collect()
         }
         "dnf5" | "dnf" => {
-            // dnf check-update prints "pkg.arch  newver  repo"
             // dnf may refresh repo metadata first, which on a slow mirror easily
-            // exceeds the default 12s run() timeout — and a timeout returns "" =
-            // false "0 updates / up to date". Give it room.
-            let u = run_timeout(mgr, &["check-update", "--quiet"], 60_000).await;
-            // The upgrade list ends at a blank line or the "Obsoleting Packages"
-            // section; take_while stops there so obsoleted pkgs aren't counted as
-            // updates. Skip indented continuation lines and any "Last metadata…".
-            u.lines()
-                .take_while(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with("Obsoleting") })
-                // dnf5 antepone la cabecera "Upgrades" (una sola palabra); un paquete
-                // real trae nombre.arch, versión y repo. Medido: 11 contados vs 10 reales.
-                .filter(|l| l.starts_with(|c: char| c.is_ascii_alphanumeric()) && !l.starts_with("Last") && l.split_whitespace().count() >= 3)
-                .take(100).map(|l| {
-                    let p: Vec<&str> = l.split_whitespace().collect();
-                    // Token is "name.arch" — strip only the trailing arch segment
-                    // (rsplit) so versioned names like python3.11 survive.
-                    let tok = *p.first().unwrap_or(&"");
-                    let name = tok.rsplit_once('.').map(|(n, _)| n).unwrap_or(tok);
-                    format!(r#"{{"name":"{}","old":"","new":"{}"}}"#,
-                        esc(name), esc(p.get(1).unwrap_or(&"")))
-                }).collect()
+            // exceeds the default 12s run() timeout. Give it room.
+            // Sale con 100 si hay actualizaciones, 0 si no y 1 si falló.
+            let u = run_comprobado(mgr, &["check-update", "--quiet"], 60_000, &[0, 100]).await?;
+            paquetes_dnf(&u).into_iter()
+                .map(|(nombre, version)| format!(r#"{{"name":"{}","old":"","new":"{}"}}"#, esc(nombre), esc(version)))
+                .collect()
         }
         "apt" => {
             // apt list --upgradable: "pkg/repo new [from: old]"
-            let u = run("apt", &["list", "--upgradable"]).await;
+            let u = run_comprobado("apt", &["list", "--upgradable"], 12_000, &[0]).await?;
             u.lines().filter(|l| l.contains('/')).take(100).map(|l| {
                 let name = l.split('/').next().unwrap_or("");
                 let parts: Vec<&str> = l.split_whitespace().collect();
@@ -2324,7 +2409,7 @@ fn detect_pkg_mgr() -> &'static str {
             }).collect()
         }
         "zypper" => {
-            let u = run("zypper", &["--non-interactive", "list-updates"]).await;
+            let u = run_comprobado("zypper", &["--non-interactive", "list-updates"], 60_000, &[0]).await?;
             u.lines().filter(|l| l.starts_with("v ") || l.starts_with("| ")).take(100).filter_map(|l| {
                 let parts: Vec<&str> = l.split('|').map(|s| s.trim()).collect();
                 if parts.len() < 5 { return None; }
@@ -2337,6 +2422,49 @@ fn detect_pkg_mgr() -> &'static str {
     let result = format!(r#"{{"count":{},"packages":[{}],"manager":"{}"}}"#, pkgs.len(), pkgs.join(","), mgr);
     cache_set("sys", result.clone());
     Ok(result)
+}
+/// Lo que `check-update` no dice de cada paquete: versión instalada, tamaño,
+/// resumen, paquete fuente (para agrupar) y la aplicación que trae, si trae una.
+/// Aparte de `check_system_updates` porque son unos 2 s más —medido— y la página
+/// principal solo necesita la cuenta.
+#[tauri::command] async fn detalle_actualizaciones(app: tauri::AppHandle, nombres: Vec<String>) -> String {
+    let nombres: Vec<&str> = nombres.iter().map(String::as_str).filter(|n| !n.starts_with('-')).collect();
+    if nombres.is_empty() { return "{}".into(); }
+    let mut repo = vec!["-q", "repoquery", "--upgrades", "--latest-limit=1", "--queryformat",
+        "%{name}|%{downloadsize}|%{sourcerpm}|%{repoid}|%{summary}\n"];
+    repo.extend(&nombres);
+    let mut instalados = vec!["-q", "--queryformat", "%{NAME}|%{EVR}\n"];
+    instalados.extend(&nombres);
+    let mut ficheros = vec!["-q", "--queryformat", "[%{=NAME}|%{FILENAMES}\n]"];
+    ficheros.extend(&nombres);
+    let (repo, instalados, ficheros) = tokio::join!(
+        run_timeout(detect_pkg_mgr(), &repo, 60_000),
+        run_timeout("rpm", &instalados, 60_000),
+        run_timeout("rpm", &ficheros, 60_000),
+    );
+    let mut detalle: std::collections::HashMap<&str, serde_json::Value> = std::collections::HashMap::new();
+    for linea in repo.lines() {
+        let campos: Vec<&str> = linea.splitn(5, '|').collect();
+        let [nombre, bytes, fuente, repo, resumen] = campos[..] else { continue };
+        // «kf5-sonnet-5.116.0-7.fc44.src.rpm»: sobran versión y revisión.
+        let origen = fuente.rsplitn(3, '-').nth(2).unwrap_or(nombre);
+        let bytes: u64 = bytes.parse().unwrap_or(0);
+        let ficha = detalle.entry(nombre).or_insert_with(|| serde_json::json!({
+            "bytes": 0, "origen": origen, "repo": repo, "resumen": resumen}));
+        // El mismo nombre sale dos veces con i686 y x86_64: se bajan los dos.
+        ficha["bytes"] = (ficha["bytes"].as_u64().unwrap_or(0) + bytes).into();
+    }
+    for (nombre, version) in instalados.lines().filter_map(|l| l.split_once('|')) {
+        if let Some(ficha) = detalle.get_mut(nombre) { ficha["old"] = version.into(); }
+    }
+    for (nombre, ruta) in ficheros.lines().filter_map(|l| l.split_once('|')) {
+        let Some(id) = ruta.strip_prefix("/usr/share/applications/").filter(|r| r.ends_with(".desktop")) else { continue };
+        let Some(ficha) = detalle.get_mut(nombre).filter(|f| f.get("app").is_none()) else { continue };
+        if desktop_field(std::path::Path::new(ruta), "NoDisplay") == "true" { continue; }
+        let (titulo, icono) = app_label_icon(&app, id);
+        ficha["app"] = serde_json::json!({"id": id, "nombre": titulo, "icono": icono});
+    }
+    serde_json::json!(detalle).to_string()
 }
 #[tauri::command] async fn check_aur_updates(force: Option<bool>) -> Result<String, String> {
     // AUR is Arch-only. Empty result on other distros.
@@ -2360,17 +2488,18 @@ fn detect_pkg_mgr() -> &'static str {
     format!(r#"{{"available":{}}}"#, ok)
 }
 
-#[tauri::command] async fn check_flatpak_updates(force: Option<bool>) -> Result<String, String> {
+#[tauri::command] async fn check_flatpak_updates(app: tauri::AppHandle, force: Option<bool>) -> Result<String, String> {
     if !std::path::Path::new("/usr/bin/flatpak").exists() {
         return Ok(r#"{"count":0,"packages":[]}"#.into());
     }
     if !force.unwrap_or(false) { if let Some(c) = cache_get("flat") { return Ok(c); } }
-    // remote-ls hits the network; the default 12s timeout can return "" (= false
-    // "0 updates") on a slow connection. Allow more time.
-    let u = run_timeout("flatpak",&["remote-ls","--updates","--columns=application,version"], 60_000).await;
-    let pkgs: Vec<String> = u.lines().filter(|l| !l.is_empty()).map(|l| {
+    // remote-ls hits the network: allow more time than the default 12s.
+    let u = run_comprobado("flatpak", &["remote-ls","--updates","--columns=application,version,name,download-size"], 60_000, &[0]).await?;
+    let pkgs: Vec<String> = u.lines().filter(|l| l.contains('\t')).map(|l| {
         let p: Vec<&str> = l.split('\t').collect();
-        format!(r#"{{"name":"{}","version":"{}"}}"#,esc(p.first().unwrap_or(&"")),esc(p.get(1).unwrap_or(&"")))
+        let col = |i: usize| p.get(i).map_or("", |s| s.trim());
+        let (_, icon) = app_label_icon(&app, &format!("{}.desktop", col(0)));
+        serde_json::json!({"name": col(0), "version": col(1), "title": col(2), "size": col(3), "icon": icon}).to_string()
     }).collect();
     let result = format!(r#"{{"count":{},"packages":[{}]}}"#,pkgs.len(),pkgs.join(","));
     cache_set("flat", result.clone());
@@ -3537,8 +3666,15 @@ fn morph(mask: &mut Vec<bool>, w: usize, h: usize, keep_if_at_least: usize) {
 #[tauri::command] async fn run_flatpak_update() -> Result<String, String> {
     // A real update downloads runtimes/apps and takes minutes — the default 12s
     // run() would return early and make the UI report success prematurely.
-    let output = run_timeout("flatpak", &["update", "-y"], 600_000).await;
-    Ok(format!(r#"{{"ok":true,"output":"{}"}}"#, esc(&output)))
+    let out = tokio::time::timeout(
+        std::time::Duration::from_secs(600),
+        Command::new("flatpak").args(["update", "-y"]).stdin(std::process::Stdio::null()).output(),
+    ).await.map_err(|_| "tiempo agotado".to_string())?.map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "ok": out.status.success(),
+        "output": String::from_utf8_lossy(&out.stdout).trim(),
+        "error": String::from_utf8_lossy(&out.stderr).trim(),
+    }).to_string())
 }
 
 /// AUR update via yay or paru (whichever exists).
@@ -4513,60 +4649,71 @@ fn desktop_field(path: &std::path::Path, key: &str) -> String {
 // Resolve a freedesktop icon *name* (e.g. "firefox") to an
 // absolute file path by scanning the common theme dirs. If `name` is already an
 // absolute path, it's returned as-is. Returns "" if nothing is found.
-fn resolve_icon_file(name: &str) -> String {
+fn resolve_icon_file(app: &tauri::AppHandle, name: &str) -> String {
+    use tauri::Manager;
+    let ruta = buscar_icono(name);
+    // El `/**` del ámbito de assetProtocol no entra en carpetas ocultas (Tauri
+    // exige el punto literal en Unix): Zen, que vive en ~/.tarball-installations,
+    // salía con el icono roto. Se abre el fichero suelto y no la carpeta, para
+    // no dejar todo lo oculto de $HOME al alcance del webview.
+    if ruta.contains("/.") {
+        if let Err(e) = app.asset_protocol_scope().allow_file(&ruta) {
+            eprintln!("[iconos] no se pudo permitir {ruta}: {e}");
+        }
+    }
+    ruta
+}
+fn buscar_icono(name: &str) -> String {
     if name.is_empty() { return String::new(); }
     if name.starts_with('/') && std::path::Path::new(name).exists() { return name.to_string(); }
     let home = std::env::var("HOME").unwrap_or_default();
-    let user_dirs = [
-        format!("{}/.local/share/icons/hicolor/256x256/apps", home),
-        format!("{}/.local/share/icons/hicolor/128x128/apps", home),
-        format!("{}/.local/share/icons/hicolor/64x64/apps", home),
-        format!("{}/.local/share/icons/hicolor/scalable/apps", home),
+    let bases = [
+        format!("{home}/.local/share/icons"),
+        "/usr/share/icons".to_string(),
+        "/var/lib/flatpak/exports/share/icons".to_string(),
+        format!("{home}/.local/share/flatpak/exports/share/icons"),
     ];
-    let sys_dirs = [
-        "/usr/share/icons/hicolor/scalable/apps",
-        "/usr/share/icons/hicolor/256x256/apps",
-        "/usr/share/icons/hicolor/128x128/apps",
-        "/usr/share/icons/hicolor/64x64/apps",
-        "/usr/share/icons/hicolor/48x48/apps",
-        "/usr/share/icons/breeze/apps/64",
-        "/usr/share/icons/breeze/apps/48",
-        "/usr/share/icons/breeze-dark/apps/48",
-        "/usr/share/icons/Papirus/64x64/apps",
-        "/usr/share/icons/Papirus/48x48/apps",
-        "/usr/share/pixmaps",
+    // De mejor a peor para pintarlo a 40 px en pantallas a 2×. Hasta 32 porque
+    // los juegos de Steam solo instalan ese tamaño.
+    let tamanos = ["scalable", "256x256", "512x512", "192x192", "128x128", "96x96", "64x64", "48x48", "32x32"];
+    let hicolor = bases.iter().flat_map(|b| tamanos.iter().map(move |t| format!("{b}/hicolor/{t}/apps")));
+    let temas = [
+        format!("{home}/.local/share/icons/BookOS-Dark/apps/scalable"),
+        "/usr/share/icons/BookOS-Dark/apps/scalable".to_string(),
+        "/usr/share/icons/breeze/apps/64".to_string(),
+        "/usr/share/icons/breeze/apps/48".to_string(),
+        "/usr/share/icons/breeze-dark/apps/48".to_string(),
+        "/usr/share/icons/Papirus/64x64/apps".to_string(),
+        "/usr/share/icons/Papirus/48x48/apps".to_string(),
+        "/usr/share/pixmaps".to_string(),
     ];
-    let exts = ["svg", "png", "xpm"];
-    for dir in user_dirs.iter().map(|s| s.as_str()).chain(sys_dirs.iter().copied()) {
-        for ext in &exts {
-            let p = format!("{}/{}.{}", dir, name, ext);
-            if std::path::Path::new(&p).exists() { return p; }
-        }
-    }
-    String::new()
+    hicolor.chain(temas)
+        .flat_map(|dir| ["svg", "png", "xpm"].map(|ext| format!("{dir}/{name}.{ext}")))
+        .find(|p| std::path::Path::new(p).exists())
+        .unwrap_or_default()
 }
 
 /// Rutas de varios iconos de golpe, en el mismo orden; "" si no aparece.
 /// Para pintar los lanzadores del dock, que el compositor guarda por nombre.
-#[tauri::command] fn resolver_iconos(nombres: Vec<String>) -> String {
-    serde_json::json!(nombres.iter().map(|n| resolve_icon_file(n)).collect::<Vec<_>>()).to_string()
+#[tauri::command] fn resolver_iconos(app: tauri::AppHandle, nombres: Vec<String>) -> String {
+    serde_json::json!(nombres.iter().map(|n| resolve_icon_file(&app, n)).collect::<Vec<_>>()).to_string()
 }
 
-fn app_label_icon(id: &str) -> (String, String) {
+fn app_label_icon(app: &tauri::AppHandle, id: &str) -> (String, String) {
     match desktop_file_path(id) {
         Some(p) => {
             let mut name = desktop_field(&p, "Name");
             if name.is_empty() { name = id.trim_end_matches(".desktop").to_string(); }
             let icon_name = desktop_field(&p, "Icon");
             // Resolve the Icon= name to an absolute file the webview can load.
-            let icon = resolve_icon_file(&icon_name);
+            let icon = resolve_icon_file(app, &icon_name);
             (name, icon)
         }
         None => (id.trim_end_matches(".desktop").to_string(), String::new()),
     }
 }
 
-#[tauri::command] async fn get_default_apps() -> String {
+#[tauri::command] async fn get_default_apps(app: tauri::AppHandle) -> String {
     let roles = default_app_roles();
     // Las nueve consultas a la vez: cada `xdg-mime` es un script de shell de
     // ~75 ms, y en fila sumaban 683 ms —medido—, que era lo que tardaba en
@@ -4581,7 +4728,7 @@ fn app_label_icon(id: &str) -> (String, String) {
     let mut parts: Vec<String> = Vec::new();
     for ((role, _, _, _), id) in roles.iter().zip(&ids) {
         let id = id.trim();
-        let (name, icon) = app_label_icon(id);
+        let (name, icon) = app_label_icon(&app, id);
         parts.push(format!(r#""{}":{{"id":"{}","name":"{}","icon":"{}"}}"#,
             role, esc(id), esc(&name), esc(&icon)));
     }
@@ -4605,7 +4752,7 @@ fn default_app_roles() -> Vec<(&'static str, &'static str, &'static str, &'stati
 }
 
 // List installed apps that declare support for a given role.
-#[tauri::command] fn list_apps_for_role(role: String) -> String {
+#[tauri::command] fn list_apps_for_role(app: tauri::AppHandle, role: String) -> String {
     let roles = default_app_roles();
     let entry = match roles.iter().find(|r| r.0 == role) {
         Some(e) => e,
@@ -4649,7 +4796,7 @@ fn default_app_roles() -> Vec<(&'static str, &'static str, &'static str, &'stati
             if !mime_match && !cat_match && !is_ours { continue; }
             let name = desktop_field(&path, "Name");
             if name.is_empty() { continue; }
-            let icon = resolve_icon_file(&desktop_field(&path, "Icon"));
+            let icon = resolve_icon_file(&app, &desktop_field(&path, "Icon"));
             apps.push(serde_json::json!({"id":id,"name":name,"icon":icon}));
         }
     }
@@ -5604,6 +5751,17 @@ async fn elegir_ruta(eleccion: Eleccion) -> Result<Option<Vec<String>>, String> 
     .map_err(|e| e.to_string())?
 }
 
+/// Le pasa el servicio a systemd, que lo levanta si se cae y guarda por qué: el
+/// 24-12-2026 apareció muerto sin rastro, y nadie lo relanza hasta abrir
+/// Ajustes. `false` si no se puede (otra compilación, sin systemd de usuario o
+/// sin la unidad): entonces corre aquí mismo, como antes.
+fn entregar_a_systemd() -> bool {
+    // La unidad lanza /usr/bin: una copia de pruebas arrancaría la instalada.
+    std::env::current_exe().is_ok_and(|yo| yo == std::path::Path::new("/usr/bin/bookos-settings"))
+        && StdCommand::new("systemctl").args(["--user", "start", "bookos-settings.service"])
+            .status().is_ok_and(|s| s.success())
+}
+
 /// El servicio de fondo: `bookos-settings --hidden`, lo que arranca con la
 /// sesión. Avisos de batería y de actualizaciones, y las cachés que
 /// lee la pantalla de bloqueo.
@@ -5614,7 +5772,9 @@ async fn elegir_ruta(eleccion: Eleccion) -> Result<Option<Vec<String>>, String> 
 /// devolvía esa memoria. La interfaz es otro proceso que sale al cerrarse.
 fn servicio() -> ! {
     if !acquire_instance_lock(&servicio_lock_path()) {
-        std::process::exit(0);
+        // RestartPreventExitStatus de bookos-settings.service: con otro código
+        // systemd lo reintentaría mientras viva el que ya corre.
+        std::process::exit(3);
     }
     // Battery alerts and the lock-screen caches only work while this
     // process is alive, so ensure the hidden autostart entry exists — unless the user
@@ -5644,6 +5804,7 @@ fn servicio() -> ! {
     // Re-apply hardware settings saved from previous session (battery limit, perf mode)
     tauri::async_runtime::spawn(async { restore_startup_settings().await; });
     tauri::async_runtime::spawn(buds::repartir_por_audio());
+    tauri::async_runtime::spawn(datos_red::contar());
 
     // ── Background battery check thread ───────────────────────
     std::thread::spawn(|| {
@@ -5732,13 +5893,15 @@ fn servicio() -> ! {
                         let aur = StdCommand::new("paru").arg("-Qua").output().map(|o| String::from_utf8_lossy(&o.stdout).lines().count()).unwrap_or(0);
                         pac + aur
                     }
-                    "dnf5" | "dnf" => {
-                        let mgr = detect_pkg_mgr();
-                        StdCommand::new(mgr).args(["check-update","--quiet"]).output()
-                            .map(|o| String::from_utf8_lossy(&o.stdout).lines()
-                                .filter(|l| !l.is_empty() && !l.starts_with("Last") && !l.starts_with("Obsoleting")).count())
-                            .unwrap_or(0)
-                    }
+                    mgr @ ("dnf5" | "dnf") => match StdCommand::new(mgr).args(["check-update","--quiet"]).output() {
+                        Ok(o) if matches!(o.status.code(), Some(0 | 100)) =>
+                            paquetes_dnf(&String::from_utf8_lossy(&o.stdout)).len(),
+                        Ok(o) => {
+                            eprintln!("[actualizaciones] {mgr} falló ({}): {}", o.status, String::from_utf8_lossy(&o.stderr).trim());
+                            0
+                        }
+                        Err(e) => { eprintln!("[actualizaciones] no se pudo lanzar {mgr}: {e}"); 0 }
+                    },
                     "apt" => {
                         let _ = StdCommand::new("apt").args(["update","-qq"]).output();
                         StdCommand::new("apt").args(["list","--upgradable"]).output()
@@ -5830,7 +5993,13 @@ fn main() {
 
     let args: Vec<String> = std::env::args().collect();
 
+    if args.iter().any(|a| a == "--servicio") {
+        servicio();
+    }
     if args.iter().any(|a| a == "--hidden") {
+        if entregar_a_systemd() {
+            return;
+        }
         servicio();
     }
 
@@ -5986,7 +6155,7 @@ fn main() {
             system_extras::list_keymaps_pretty,
             system_extras::set_avatar_data,
             get_user_info,set_display_name,get_system_info,get_default_hostname,get_bookos_release,bookos_release_download_size,refresh_bookos_release,get_update_channel,set_update_channel,apply_bookos_release,list_bookos_snapshots,get_snapshot_support,recuperacion_activar,recuperacion_borrar,recuperacion_restaurar,reiniciar_equipo,create_snapshot,get_bookos_repo_status,set_bookos_repo,
-            check_hw_features,set_performance_mode,set_charge_limit,set_background_throttle,predict_battery_runtime,get_power_actions,get_firmware_power_controls,set_firmware_power_control,
+            check_hw_features,set_performance_mode,get_gestos_tactiles,set_gestos_tactiles,install_gestos_tactiles,set_charge_limit,set_background_throttle,predict_battery_runtime,get_power_actions,get_firmware_power_controls,set_firmware_power_control,
             system_settings::get_wifi_status,system_settings::toggle_wifi,system_settings::get_wifi_list,system_settings::connect_wifi,system_settings::wifi_rescan,
             system_settings::get_bluetooth_status,system_settings::toggle_bluetooth,system_settings::get_bluetooth_devices,system_settings::connect_bluetooth,system_settings::disconnect_bluetooth,system_settings::bluetooth_scan,
             system_settings::get_airplane_mode,system_settings::toggle_airplane_mode,
@@ -5998,7 +6167,7 @@ fn main() {
             get_lock_timeout,set_lock_timeout,check_fingerprint,list_fingerprints,delete_fingerprint,enroll_fingerprint,get_pin,set_pin,verify_password,verify_fingerprint,
             get_locale_info,get_available_locales,set_locale,get_available_keymaps,set_keymap,
             get_datetime_info,list_timezones,set_timezone,set_ntp,
-            check_system_updates,check_aur_updates,check_flatpak_updates,run_system_update,run_pacman_update_silent,preparar_actualizacion_offline,get_update_progress,cancel_update,run_flatpak_update,run_aur_update,get_pkg_mgr,has_flatpak,logout_session,
+            check_system_updates,detalle_actualizaciones,check_aur_updates,check_flatpak_updates,run_system_update,run_pacman_update_silent,preparar_actualizacion_offline,get_update_progress,cancel_update,run_flatpak_update,run_aur_update,get_pkg_mgr,has_flatpak,logout_session,
             get_app_power_usage,get_sddm_themes,set_sddm_theme,get_sddm_config,set_sddm_config,
             sddm_accent_from_image,sddm_clock_adapt,sddm_clock_depth,list_login_users,preview_sddm,
             is_sddm_theme_installed,install_sddm_theme,uninstall_sddm_theme,
@@ -6006,7 +6175,7 @@ fn main() {
             get_firewall_status,run_sudo_command,get_system_users,
             get_autostart_bookos,toggle_autostart_bookos,get_autostart_apps,toggle_autostart_app,export_settings,import_settings,
             change_password,set_avatar,create_user,delete_user,get_autologin_status,set_autologin,
-            system_settings::forget_wifi,system_settings::set_wifi_autoconnect,system_settings::get_wifi_details,system_settings::get_ethernet_status,system_settings::get_ethernet_details,system_settings::get_wifi_password,
+            system_settings::forget_wifi,system_settings::set_wifi_autoconnect,system_settings::get_wifi_details,system_settings::get_ethernet_status,system_settings::get_ethernet_details,datos_red::get_data_usage,system_settings::get_wifi_password,
             wallpaper_preview::wallpaper_preview,wallpaper_preview::wallpaper_size,get_wallpapers,add_wallpapers,remove_wallpaper,get_current_wallpaper,set_wallpaper,set_wallpaper_encaje,
             refresh_weather_cache,refresh_devices_cache,
             dynamic_color_seeds,dynamic_color_preview,dynamic_color_apply,sync_desktop_accent,
@@ -6151,5 +6320,26 @@ mod pruebas_acento {
         assert_eq!(acento_mas_cercano("#6A2FC0"), "morado");
         assert_eq!(acento_mas_cercano("#2F6FE0"), "azul");
         assert_eq!(acento_mas_cercano("#7A7A80"), "grafito");
+    }
+}
+
+#[cfg(test)]
+mod pruebas_actualizaciones {
+    use super::*;
+
+    #[test]
+    fn dnf_no_cuenta_la_cabecera_ni_los_obsoletos() {
+        let salida = "Upgrades\nkernel-core.x86_64  7.4.0-1.fc44  updates\npython3.11.x86_64  3.11.9-1  fedora\n\nObsoleting Packages\nviejo.noarch  2.0  updates\n    nuevo.noarch  1.0  @System\n";
+        assert_eq!(paquetes_dnf(salida), [("kernel-core", "7.4.0-1.fc44"), ("python3.11", "3.11.9-1")]);
+        assert!(paquetes_dnf("").is_empty());
+    }
+
+    #[tokio::test]
+    async fn un_fallo_no_pasa_por_cero_actualizaciones() {
+        let sh = |guion| run_comprobado("sh", guion, 5_000, &[0, 100]);
+        assert_eq!(sh(&["-c", "echo hola; exit 100"]).await.as_deref(), Ok("hola"));
+        assert!(sh(&["-c", "echo sin red >&2; exit 1"]).await.is_err_and(|e| e.contains("sin red")));
+        assert!(run_comprobado("orden-que-no-existe", &[], 5_000, &[0]).await.is_err());
+        assert!(run_comprobado("sleep", &["5"], 50, &[0]).await.is_err());
     }
 }

@@ -11,7 +11,10 @@ import{
     appIconUrl,
 }from'./pages/_common.js';
 import{ico}from'./pages/iconos.js';
+import{renderPaquetes}from'./pages/paquetes.js';
+import{bytes}from'./pages/mantenimiento.js';
 import{getLang}from'./i18n.js';
+import{PAGINAS_OCULTAS}from'./home.js';
 import{HUELLA_TOKEN}from'../tauri-api.js';
 // Re-export shared helpers so existing importers of pages.js keep working.
 export{invalidateHwCache};
@@ -128,10 +131,30 @@ export async function renderConexiones(c){
     },5000);
 }
 
+// ── Datos usados por una red ({ssid} o {iface}) ──
+// Devuelve el nombre del aparato USB que da la red, si lo hay.
+async function pintarDatosUsados(id,red){
+    const d=await tauriInvoke('get_data_usage',red);
+    const el=document.getElementById(id);
+    if(!el)return null;
+    const filas=[];
+    if(d.conexion)filas.push(['Desde que se conectó',d.conexion]);
+    if(d.desde)filas.push(['Hoy',d.hoy],['Este mes',d.mes]);
+    // Un mes a medio contar parecería entero: se dice desde cuándo se mide.
+    const hoy=new Date(),[a,m,dia]=(d.desde||'').split('-').map(Number);
+    const parcial=d.desde&&dia>1&&a===hoy.getFullYear()&&m===hoy.getMonth()+1;
+    const nota=parcial?`${_tr('Se cuenta desde el')} ${new Date(a,m-1,dia).toLocaleDateString(getLang(),{day:'numeric',month:'long'})}`:'';
+    el.innerHTML=filas.length?renderSection('Datos usados')+`<div class="detail-card">${filas.map(([l,[rx,tx]])=>
+        `<div class="wifi-detail-row">
+            <span class="wifi-detail-label">${_tr(l)}</span>
+            <span class="wifi-detail-val datos-val"><span>${bytes(rx+tx)}</span><span class="datos-desglose">↓ ${bytes(rx)} · ↑ ${bytes(tx)}</span></span>
+        </div>`).join('')}</div>${nota?`<p class="datos-nota">${nota}</p>`:''}`:'';
+    return d.nombre;
+}
+
 // ── Ethernet (wired) detail subpage ──
 async function renderEthernetDetailPage(c){
     window.clearPageIntervals?.();
-    if(window.pushSubNav)window.pushSubNav(()=>renderConexiones(c));
     const wireIcon=ico('red-cable',{size:30});
     c.innerHTML=renderHeader(_tr('Conexión por cable'))+
         `<div class="wifi-detail-hero">
@@ -139,7 +162,7 @@ async function renderEthernetDetailPage(c){
             <div class="wifi-detail-ssid" id="eth-title">Ethernet</div>
             <div class="wifi-detail-status" id="eth-status">${_tr('Comprobando...')}</div>
         </div>`+
-        `<div class="detail-card" id="eth-details">${renderLoading(_tr('Obteniendo detalles...'))}</div>`;
+        `<div id="eth-datos"></div><div class="detail-card" id="eth-details">${renderLoading(_tr('Obteniendo detalles...'))}</div>`;
 
     const load=async()=>{
         let d;
@@ -154,7 +177,9 @@ async function renderEthernetDetailPage(c){
         const connected = (d.state||'').includes('connected') && !(d.state||'').includes('disconnected') || !!d.ip;
         if(statusEl){statusEl.textContent=connected?_tr('Conectado'):_tr('Desconectado');statusEl.style.color=connected?'var(--blue)':'var(--tx2)';}
         const titleEl=document.getElementById('eth-title');
-        if(titleEl&&d.iface)titleEl.textContent=`Ethernet (${d.iface})`;
+        const aparato=await pintarDatosUsados('eth-datos',{iface:d.iface}).catch(e=>{console.error('datos usados',e);return null;});
+        if(!document.getElementById('eth-details'))return;
+        if(titleEl&&d.iface)titleEl.textContent=aparato||`Ethernet (${d.iface})`;
         const ipFull=d.ip?(d.prefix?`${d.ip}/${d.prefix}`:d.ip):'';
         const rows=[
             ['Interfaz', d.iface||'—', false],
@@ -514,7 +539,7 @@ async function renderWifiDetailPage(c,{ssid,security,band,active,autoconnect}){
             <div class="wifi-detail-status" id="wd-status">${_tr(active?'Conectado':'Guardada')}</div>
         </div>`+
         renderCard([renderRowItem('Conectar automáticamente','Se conecta sola cuando la red está a su alcance',renderToggle('wifi-auto',autoconnect)).replace('class="ds"','class="ds" data-custom="1"')])+
-        `<div class="detail-card" id="wd-details">${renderLoading(_tr('Obteniendo detalles...'))}</div>`+
+        `<div id="wd-datos"></div><div class="detail-card" id="wd-details">${renderLoading(_tr('Obteniendo detalles...'))}</div>`+
         (security?`<div class="detail-card" id="wd-pw-card">
             <div class="wifi-detail-row wifi-pw-row">
                 <span class="wifi-detail-label">${_tr('Contraseña')}</span>
@@ -536,6 +561,7 @@ async function renderWifiDetailPage(c,{ssid,security,band,active,autoconnect}){
         toast(_tr(on?'Se conectará automáticamente':'Ya no se conectará automáticamente'));
     });
 
+    pintarDatosUsados('wd-datos',{ssid}).catch(e=>console.error('datos usados',e));
     // Load network details
     try{
         // IP, puerta de enlace y demás son del adaptador, no de la red: de una
@@ -705,7 +731,7 @@ await renderPantallasBookOS(c);
 
 // ── Pantalla sub-pages ──────────────────────────────────────────────────
 function _ckmark(){
-    return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+    return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M4.500 12.500l5 5L19.500 6.500" fill="none" stroke="var(--blue)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
 }
 
 
@@ -990,7 +1016,7 @@ async function _renderBateriaContent(c){
     h+=`<div class="bat-sub-line"><span class="bat-sub">${_estadoBateriaTexto(pct,bat.state,chargeLimit)}</span><span class="bat-full-info">${erate>0?` · ${_tr(`Consumo: ${erate.toFixed(1)} W`)}`:''}</span></div>`;
     // Battery bar: siempre verde (#30CF00), marcador de límite si hay protección
     const fillColor='green';
-    const limitMarker=`<div class="bat-limit-zone" style="left:${chargeLimit}%;${chargeLimit>=100?'display:none':''}" title="${_tr('Límite')}: ${chargeLimit}%"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="var(--green)" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/><path fill="none" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.6 2.6 4.6-5"/></svg></div>`;
+    const limitMarker=`<div class="bat-limit-zone" style="left:${chargeLimit}%;${chargeLimit>=100?'display:none':''}" title="${_tr('Límite')}: ${chargeLimit}%"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"><mask id="bp-escudo-10" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff"></rect><path d="M8.2 11.9l2.7 2.7 5-5.2" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></mask><g mask="url(#bp-escudo-10)"><path d="M10.8 2.3a3.2 3.2 0 0 1 2.4 0l5.8 2.3a3 3 0 0 1 1.9 2.8V11c0 5-3.2 8.9-7.7 10.8a3 3 0 0 1-2.4 0C6.3 19.9 3.1 16 3.1 11V7.4a3 3 0 0 1 1.9-2.8z" fill="var(--green)"></path></g></svg></div>`;
     h+=`<div class="bat-level-bar">${limitMarker}<div class="bat-level-fill ${fillColor}" style="width:${pct}%"></div></div>`;
     h+=`</div>`;
 
@@ -999,7 +1025,7 @@ async function _renderBateriaContent(c){
         h+=renderCard([
             renderRowItem('Protección de la batería',etiquetaProteccionBateria(bprot,chargeLimit),renderToggle('bprot',bprot))
                 .replace('class="ds"',`class="ds" id="bprot-desc" data-custom="1" style="color:${bprot?'var(--blue)':''}"`),
-            `<div id="bprot-limit-section"${bprot?'':' style="display:none"'} style="padding:2px 20px 12px">${renderSlider('cl',savedChargeLimit,50,100)}</div>`,
+            `<div id="bprot-limit-section"${bprot?'':' hidden'}>${renderSlider('cl',savedChargeLimit,50,100)}</div>`,
         ]);
     }
 
@@ -1184,7 +1210,7 @@ async function _renderBateriaContent(c){
     const controlProteccion=c.querySelector('[data-toggle="bprot"]');
     const controlLimite=c.querySelector('#cl');
     const reflejarLimite=(activa,limite)=>{
-        c.querySelector('#bprot-limit-section').style.display=activa?'':'none';
+        c.querySelector('#bprot-limit-section').hidden=!activa;
         const desc=c.querySelector('#bprot-desc');
         desc.textContent=etiquetaProteccionBateria(activa,limite);
         desc.style.color=activa?'var(--blue)':'';
@@ -1458,138 +1484,6 @@ export async function renderActualizacion(c){
     await _doCheckUpdates(c);
 }
 
-// Sub-page: list of packages grouped by source (Sistema / Flatpak / AUR)
-async function renderUpdatesPackages(c, sys, flat, aur, sysInfo){
-    let activeTab='sys';
-    // Hide AUR tab on non-pacman distros + Flatpak tab if not installed.
-    let _isArch=true, _hasFlat=true;
-    try{_isArch=(JSON.parse(localStorage.getItem('__pkg_mgr__')||'{}').manager==='pacman');}catch{}
-    try{_hasFlat=(JSON.parse(localStorage.getItem('__has_flatpak__')||'{}').available!==false);}catch{}
-    function renderTab(){
-        const tabs=[
-            {id:'sys',label:_tr('Sistema'),count:sys.count,pkgs:sys.packages,hasVer:true},
-        ];
-        if(_hasFlat) tabs.push({id:'flat',label:'Flatpak',count:flat.count,pkgs:flat.packages,hasVer:false});
-        if(_isArch)  tabs.push({id:'aur',label:'AUR',count:aur.count,pkgs:aur.packages,hasVer:true});
-        const active=tabs.find(t=>t.id===activeTab)||tabs[0];
-        const pkgRows=active.pkgs.map((p,i)=>{
-            const verText=active.hasVer?(p.old&&p.new?`${esc(p.old)} → ${esc(p.new)}`:(esc(p.old||p.version||''))):(esc(p.version||''));
-            return `<div class="upd-pkg-row" data-pkg-idx="${i}" data-pkg-src="${active.id}">
-                <div class="upd-pkg-row-info">
-                    <span class="upd-pkg-row-name">${esc(p.name)}</span>
-                    ${verText?`<span class="upd-pkg-row-ver">${verText}</span>`:''}
-                </div>
-                <svg class="upd-pkg-row-chev" viewBox="0 0 8 14" width="8" height="14" fill="none"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </div>`;
-        }).join('');
-        return `
-        ${renderHeader(t('sec_update_packages'))}
-        <div class="upd-tabs-wrap">
-            ${tabs.map(t=>`<button class="upd-tab${t.id===activeTab?' active':''}" data-tab="${t.id}">${t.label}${t.count?` <span class="pkg-count-badge">${t.count}</span>`:''}</button>`).join('')}
-        </div>
-        <div class="upd-pkg-list detail-card">
-            ${active.pkgs.length
-                ? pkgRows
-                : `<div class="upd-pkg-empty">${_tr('Sin paquetes pendientes')}</div>`}
-        </div>
-        <div class="upd-install-actions">
-            <button class="upd-btn-now" id="upd-install-all" ${active.count===0?'disabled':''}>${_tr(active.id==='sys'?'Actualizar sistema ahora':active.id==='flat'?'Actualizar Flatpak ahora':'Actualizar AUR ahora')}</button>
-        </div>`;
-    }
-    function mount(){
-        c.innerHTML=renderTab();
-        c.querySelectorAll('.upd-tab').forEach(btn=>btn.addEventListener('click',()=>{
-            activeTab=btn.dataset.tab; c.innerHTML=renderTab(); mount();
-        }));
-        c.querySelectorAll('.upd-pkg-row').forEach(row=>row.addEventListener('click',()=>{
-            const src=row.dataset.pkgSrc;
-            const idx=parseInt(row.dataset.pkgIdx,10);
-            const srcMap={sys:sys.packages,flat:flat.packages,aur:aur.packages};
-            renderUpdateDetail(c,srcMap[src][idx],src,sysInfo,()=>{renderUpdatesPackages(c,sys,flat,aur,sysInfo);});
-        }));
-        // The button updates ONLY the currently active tab's source — system
-        // updates system, Flatpak updates Flatpak, AUR updates AUR.
-        document.getElementById('upd-install-all')?.addEventListener('click',async()=>{
-            if(activeTab==='flat'){
-                if(flat.count===0)return;
-                toast(_tr('Actualizando Flatpak...'),'⬇');
-                tauriInvoke('run_flatpak_update').catch(()=>{}).then(()=>toast(_tr('Flatpak actualizado'),'✅'));
-                _backToActualizacion(c);
-                return;
-            }
-            if(activeTab==='aur'){
-                if(aur.count===0)return;
-                toast(_tr('Actualizando AUR...'),'⬇');
-                tauriInvoke('run_aur_update').catch(()=>{}).then(()=>toast(_tr('AUR actualizado'),'✅'));
-                _backToActualizacion(c);
-                return;
-            }
-            // System (needs auth)
-            if(sys.count===0)return;
-            const pwd=await promptUpdatePassword(sysInfo.distro);
-            if(!pwd)return;
-            try{
-                const started=JSON.parse(await tauriInvoke('run_pacman_update_silent',{password:pwd}));
-                if(!started.ok&&!started.started)throw new Error(started.error||_tr('Contraseña incorrecta'));
-                toast(_tr('Descargando e instalando actualizaciones...'),'⬇');
-                _backToActualizacion(c);
-            }catch(e){toast('Error: '+(e.message||'Fallo'),'✕');}
-        });
-    }
-    mount();
-}
-
-// Detail view for a single package
-async function renderUpdateDetail(c, pkg, src, sysInfo, onBack){
-    window.pushSubNav(onBack);
-    const srcLabel={sys:'Sistema',flat:'Flatpak',aur:'AUR'}[src]||src;
-    const verArrow=pkg.old&&pkg.new?`${esc(pkg.old)} → ${esc(pkg.new)}`:(esc(pkg.version||pkg.new||''));
-    c.innerHTML=renderHeader(esc(pkg.name))+
-    `<div class="upd-detail-card">
-        <div class="upd-detail-icon-wrap">
-            <svg viewBox="0 0 40 40" width="40" height="40" fill="none"><rect width="40" height="40" rx="10" fill="var(--blue)" opacity=".15"/><path d="M20 10v14M20 24l-5-5M20 24l5-5" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 30h16" stroke="var(--blue)" stroke-width="2" stroke-linecap="round"/></svg>
-        </div>
-        <div class="upd-detail-meta">
-            <span class="upd-detail-name">${esc(pkg.name)}</span>
-            <span class="upd-detail-ver">${verArrow}</span>
-        </div>
-    </div>
-    <div class="upd-detail-actions">
-        ${src==='sys'?`<button class="upd-night-btn" id="upd-night">${_tr('Instalar al reiniciar')}</button>`:''}
-        <button class="upd-btn-now" id="upd-now">${_tr('Actualizar ahora')}</button>
-    </div>
-    ${renderSection(t('sec_info'))}
-    ${renderCard([
-        renderRowItem('Fuente',srcLabel,''),
-        pkg.old?renderRowItem('Instalado',esc(pkg.old),''):'',
-        pkg.new?renderRowItem('Disponible',esc(pkg.new),''):'',
-        renderRowItem('Sistema',esc(sysInfo.distro||'BookOS'),''),
-        renderRowItem('Kernel',esc(sysInfo.kernel||''),''),
-    ].filter(Boolean))}`;
-
-    document.getElementById('upd-night')?.addEventListener('click',()=>instalarAlReiniciar(sysInfo.distro));
-    document.getElementById('upd-now')?.addEventListener('click',async()=>{
-        try{
-            if(src==='flat'){
-                toast(_tr('Actualizando ')+pkg.name+'...','⬇');
-                tauriInvoke('run_flatpak_update').catch(()=>{}).then(()=>toast(_tr('Flatpak actualizado'),'✅'));
-                if(window.goBack)window.goBack();else onBack(); return;
-            }
-            if(src==='aur'){
-                toast(_tr('Actualizando ')+pkg.name+' (AUR)...','⬇');
-                tauriInvoke('run_aur_update').catch(()=>{}).then(()=>toast(_tr('AUR actualizado'),'✅'));
-                if(window.goBack)window.goBack();else onBack(); return;
-            }
-            const pwd=await promptUpdatePassword(sysInfo.distro);
-            if(!pwd)return;
-            const started=JSON.parse(await tauriInvoke('run_pacman_update_silent',{password:pwd}));
-            if(!started.ok&&!started.started)throw new Error(started.error||_tr('Contraseña incorrecta'));
-            toast(_tr('Actualizando ')+pkg.name+'...','⬇');
-            _backToActualizacion(c);
-        }catch(e){toast('Error: '+(e.message||'Fallo'),'✕');}
-    });
-}
-
 // Descarga ya y deja la instalación para el próximo arranque (dnf5 offline).
 // El aviso de «lista» lo manda el backend al terminar la descarga, que puede
 // durar minutos: esta página puede estar cerrada para entonces.
@@ -1771,6 +1665,9 @@ async function promptUpdatePassword(distro){
     return r?r.password:null;
 }
 
+// Los repos de Beta y Dev dan 404 y elegirlos deja sin actualizaciones: se
+// enseñan como «Próximamente». Al publicar uno, se añade aquí y ya se elige.
+const CANALES_PUBLICADOS=['stable'];
 // ── Channel picker dialog (3-dot menu on Updates page) ──────────────────
 function _openChannelDialog(c, currentChannel){
     const channels=[
@@ -1778,48 +1675,22 @@ function _openChannelDialog(c, currentChannel){
         {id:'beta',   label:_tr('Beta'),      desc:_tr('Nuevas funciones en pruebas'),       badge:'BETA',   banner:'./assets/channel-beta.png'},
         {id:'dev',    label:_tr('Developer'), desc:_tr('Actualizaciones más recientes, inestables'), badge:'DEV', banner:'./assets/channel-dev.png'},
     ];
-    let selected = currentChannel;
-    const overlay=document.createElement('div');
-    overlay.className='sudo-modal-overlay';
-    overlay.innerHTML=`
-        <div class="channel-dialog">
-            <h3>${_tr('Canal de actualizaciones')}</h3>
-            <p class="ch-sub">${_tr('Elige qué tan recientes quieres las actualizaciones de BookOS.')}</p>
-            <div class="channel-list">
-                ${channels.map(ch=>`
-                    <div class="channel-opt ${ch.id===selected?'active':''}" data-ch="${ch.id}">
-                        <div class="channel-opt-icon ${ch.id}" style="background-image:url('${ch.banner}')"></div>
-                        <div class="channel-opt-body">
-                            <div class="channel-opt-name">
-                                ${ch.label}
-                                ${ch.id===currentChannel?`<span class="ch-current-pill">${_tr('Actual')}</span>`:''}
-                            </div>
-                            <div class="channel-opt-desc">${ch.desc}</div>
-                        </div>
-                        <div class="channel-opt-radio"></div>
-                    </div>
-                `).join('')}
-            </div>
-            <div class="channel-dialog-actions">
-                <button class="btn-close" id="ch-close">${_tr('Cancelar')}</button>
-                <button class="btn btn-primary" id="ch-save">${_tr('Aplicar')}</button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(overlay);
-
-    const onKey=e=>{ if(e.key==='Escape'){ e.preventDefault(); close(); } };
-    const close=()=>{ document.removeEventListener('keydown',onKey); overlay.remove(); };
-    document.addEventListener('keydown',onKey);
-    overlay.addEventListener('click',e=>{ if(e.target===overlay) close(); });
-    overlay.querySelectorAll('.channel-opt').forEach(opt=>opt.addEventListener('click',()=>{
-        overlay.querySelectorAll('.channel-opt').forEach(o=>o.classList.remove('active'));
-        opt.classList.add('active');
-        selected=opt.dataset.ch;
-    }));
-    overlay.querySelector('#ch-close').addEventListener('click',close);
-    overlay.querySelector('#ch-save').addEventListener('click',async()=>{
-        close();
+    const filas=channels.map(ch=>{
+        const active=ch.id===currentChannel, pronto=!active&&!CANALES_PUBLICADOS.includes(ch.id);
+        return `<button type="button" class="app-pick-row canal-${ch.id}${active?' active':''}" data-ch="${ch.id}" aria-pressed="${active}"${pronto?' disabled':''}>
+            <img class="canal-icono" src="${ch.banner}" alt="">
+            <span class="detail-texts"><span class="dt">${ch.label}</span><span class="ds">${ch.desc}</span></span>
+            ${pronto?`<span class="canal-pronto">${_tr('Próximamente')}</span>`:'<span class="app-pick-marca" aria-hidden="true"></span>'}
+        </button>`;
+    }).join('');
+    showDialog(_tr('Canal de actualizaciones'),`${_tr('Elige qué tan recientes quieres las actualizaciones de BookOS.')}<div class="app-pick-list canal-lista">${filas}</div>`,
+        {confirmText:null,cancelText:_tr('Cancelar'),onCancel:()=>{}});
+    const overlay=document.querySelector('.bk-overlay');
+    (overlay.querySelector('.active')||overlay.querySelector('.app-pick-row')).focus();
+    overlay.querySelectorAll('.app-pick-row').forEach(fila=>fila.addEventListener('click',async()=>{
+        const selected=fila.dataset.ch;
+        // Por el botón y no con remove(): así el diálogo suelta también su teclado.
+        overlay.querySelector('#d-cancel').click();
         if(selected===currentChannel) return;
         let saved=false;
         try{
@@ -1831,7 +1702,7 @@ function _openChannelDialog(c, currentChannel){
         try{await tauriInvoke('refresh_bookos_release',{lang:(localStorage.getItem('bookos_lang')||'es')});}catch(e){}
         toast(_tr('Canal cambiado a')+' '+selected.charAt(0).toUpperCase()+selected.slice(1),'🔄');
         renderActualizacion(c);
-    });
+    }));
 }
 
 async function _doCheckUpdates(c){
@@ -1853,10 +1724,12 @@ async function _doCheckUpdates(c){
         if(force) await tauriInvoke('refresh_bookos_release',{lang:(localStorage.getItem('bookos_lang')||'es')});
     }catch(e){}
     let repoSt={supported:false,enabled:false};
+    const fallos=[];
+    const noComprobado=(nombre,e)=>{console.warn(`No se pudo comprobar ${nombre}:`,e);fallos.push(nombre);return {count:0,packages:[]};};
     try{[sys,flat,aur,sysInfo,autoupd,release,repoSt]=await Promise.all([
-        tauriInvoke('check_system_updates',{force}).then(JSON.parse).catch(()=>({count:0,packages:[]})),
-        tauriInvoke('check_flatpak_updates',{force}).then(JSON.parse).catch(()=>({count:0,packages:[]})),
-        tauriInvoke('check_aur_updates',{force}).then(JSON.parse).catch(()=>({count:0,packages:[]})),
+        tauriInvoke('check_system_updates',{force}).then(JSON.parse).catch(e=>noComprobado(_tr('Sistema'),e)),
+        tauriInvoke('check_flatpak_updates',{force}).then(JSON.parse).catch(e=>noComprobado('Flatpak',e)),
+        tauriInvoke('check_aur_updates',{force}).then(JSON.parse).catch(e=>noComprobado('AUR',e)),
         tauriInvoke('get_system_info').then(JSON.parse).catch(()=>({distro:'BookOS',kernel:''})),
         getSetting('AutoUpdate','true').then(v=>v!=='false'),
         tauriInvoke('get_bookos_release',{lang:(localStorage.getItem('bookos_lang')||'es')}).then(JSON.parse).catch(()=>({available:false,channel:'stable'})),
@@ -1939,12 +1812,13 @@ async function _doCheckUpdates(c){
         `<div class="upd-ok">
             <div class="upd-ok-icon">
                 <svg viewBox="0 0 56 56" width="56" height="56" fill="none">
-                    <circle cx="28" cy="28" r="27" stroke="var(--green)" stroke-width="2"/>
-                    <path d="M17 28l8 8 14-16" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="28" cy="28" r="27" stroke="var(--${fallos.length?'orange':'green'})" stroke-width="2"/>
+                    ${fallos.length?'<path d="M28 16v15M28 39v.5" stroke="var(--orange)" stroke-width="3" stroke-linecap="round"/>'
+                        :'<path d="M17 28l8 8 14-16" stroke="var(--green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'}
                 </svg>
             </div>
-            <span class="upd-ok-title">${t('upd_up_to_date')}</span>
-            <span class="upd-ok-sub">${t('upd_last_check')}</span>
+            <span class="upd-ok-title">${fallos.length?_tr('No se pudo comprobar si hay actualizaciones'):t('upd_up_to_date')}</span>
+            <span class="upd-ok-sub">${fallos.length?`${_tr('Sin respuesta de')}: ${esc(fallos.join(' · '))}. ${_tr('Revisa la conexión y vuelve a intentarlo.')}`:t('upd_last_check')}</span>
             <button class="upd-recheck" id="re-check">${t('upd_recheck')}</button>
         </div>`+
         renderSection(t('sec_software_installed'))+
@@ -1990,14 +1864,28 @@ async function _doCheckUpdates(c){
                 </div>
                 <svg viewBox="0 0 8 14" width="8" height="14" fill="none" style="color:var(--tx2);flex-shrink:0"><path d="M1 1l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>` : '';
-    h+=renderCard([_autoRow, _repoRow, _pkgsRow].filter(Boolean));
+    const _falloRow = fallos.length ? renderInfoItem('No se pudo comprobar todo',`${_tr('Sin respuesta de')}: ${esc(fallos.join(' · '))}. ${_tr('Puede haber más actualizaciones.')}`) : '';
+    h+=renderCard([_autoRow, _repoRow, _pkgsRow, _falloRow].filter(Boolean));
 
     c.innerHTML=h;
     _setupRepoToggle();
 
     document.getElementById('upd-goto-pkgs')?.addEventListener('click',()=>{
         if(window.pushSubNav)window.pushSubNav(()=>renderActualizacion(c));
-        renderUpdatesPackages(c,sys,flat,aur,sysInfo);
+        renderPaquetes(c,{sys,flat,aur},{
+            alReiniciar:()=>instalarAlReiniciar(sysInfo.distro),
+            volver:()=>_backToActualizacion(c),
+            actualizarSistema:async()=>{
+                const pwd=await promptUpdatePassword(sysInfo.distro);
+                if(!pwd)return false;
+                try{
+                    const r=JSON.parse(await tauriInvoke('run_pacman_update_silent',{password:pwd}));
+                    if(!r.ok)throw new Error(r.error||_tr('Contraseña incorrecta'));
+                    toast(_tr('Descargando e instalando actualizaciones...'),'⬇');
+                    return true;
+                }catch(e){toast('Error: '+(e.message||'Fallo'),'✕');return false;}
+            },
+        });
     });
     // Menu button (3 dots) → open channel picker dialog.
     // Read the *persisted* channel (set_update_channel) rather than release.channel,
@@ -2828,8 +2716,8 @@ function nombreFondo(path){
     return base?base.charAt(0).toLocaleUpperCase()+base.slice(1):_tr('Fondo de pantalla');
 }
 const _esVideo=p=>/\.(mp4|webm|mkv|mov|m4v)$/i.test(p);
-const _ICONO_PAREJA=`<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>`;
-const _ICONO_VIDEO=`<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+const _ICONO_PAREJA=`<svg viewBox="0 0 24 24" width="12" height="12" fill="none"><g transform="translate(-0.960 -0.960) scale(1.08)"><circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 3.200a8.800 8.800 0 0 1 0 17.600z" fill="currentColor"/></g></svg>`;
+const _ICONO_VIDEO=`<svg viewBox="0 0 24 24" width="11" height="11" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M7.500 5v14c0 .900 1 1.500 1.800 1l10.600-7c.700-.500.700-1.500 0-2L9.300 4C8.500 3.500 7.500 4.100 7.500 5z" fill="currentColor"/></g></svg>`;
 // Se ven los primeros de «Tus fondos»; el resto con «Mostrar todos». Las
 // carpetas de imágenes pueden tener cientos y cada tarjeta es una miniatura.
 const _FONDOS_VISIBLES=11;
@@ -3430,7 +3318,7 @@ async function setupDynamicColor(current){
 }
 
 const SVGI = {
-    chevronR:  `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+    chevronR:  `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`,
     plus:      `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
 };
 
@@ -3454,40 +3342,33 @@ export async function renderAplicaciones(c){
         text:{glyph:ico('notepad-text',{size:22}),label:_tr('Archivos de texto')},
         archive:{glyph:ico('archive',{size:22}),label:_tr('Archivos comprimidos')},
     };
-    const order=['browser','email','filemanager','image','video','audio','pdf','text','archive'];
+    const grupos=[
+        ['Internet',['browser','email']],
+        ['Multimedia',['image','video','audio']],
+        ['Archivos y documentos',['filemanager','pdf','text','archive']],
+    ];
 
-    // Render an app icon: real .desktop Icon if it's an absolute path, else
-    // a tinted glyph tile as fallback.
-    const appIconHtml=(cur,glyph)=>{
-        const ic=appIconUrl(cur&&cur.id,cur&&cur.icon);
-        if(ic){
-            // Si el icono real no carga, se enseña el glifo de Lucide que va
-            // escondido detrás (un atributo onerror no puede llevar un SVG
-            // dentro sin escapes).
-            return `<img src="${ic}" class="app-def-img" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><div class="app-def-glyph" hidden>${glyph}</div>`;
-        }
-        return `<div class="app-def-glyph">${glyph}</div>`;
+    // El glifo va escondido detrás del icono real y sale si este no carga: un
+    // atributo onerror no puede llevar un SVG dentro sin escapes.
+    const appIconHtml=(app,glyph)=>{
+        const ic=appIconUrl(app&&app.id,app&&app.icon);
+        return `<span class="pq-icono">${ic?`<img src="${esc(ic)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">`:''}<span class="app-def-glyph"${ic?' hidden':''}>${glyph}</span></span>`;
     };
 
-    const buildRows=()=>order.map(key=>{
+    const fila=key=>{
         const cur=defaults[key]||{};
         const m=roleMeta[key];
-        const curName=cur.name||_tr('No configurada');
-        return `<div class="app-def-row" data-role="${key}">
-            <div class="app-def-icon">${appIconHtml(cur,m.glyph)}</div>
-            <div class="app-def-info">
-                <span class="app-def-role">${m.label}</span>
-                <span class="app-def-current">${esc(curName)}</span>
-            </div>
-            <svg class="app-def-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-        </div>`;
-    }).join('');
+        return `<button type="button" class="app-def-row" data-role="${key}" aria-haspopup="dialog">
+            ${appIconHtml(cur,m.glyph)}
+            <span class="detail-texts"><span class="dt">${m.label}</span><span class="ds">${esc(cur.name||_tr('No configurada'))}</span></span>
+            <span class="mt-fila-der">${cur.name?'':`<span class="app-def-elegir">${_tr('Elegir')}</span>`}${SVGI.chevronR}</span>
+        </button>`;
+    };
 
     const render=()=>{
         c.innerHTML=renderHeader(t('hdr_apps'))
-            +renderSection(t('sec_default_apps'))
-            +`<div class="detail-card app-def-list">${buildRows()}</div>`
-            +`<p class="app-def-hint">${_tr('Toca una categoría para elegir la app predeterminada.')}</p>`;
+            +`<p class="mt-ayuda">${_tr('La app con la que se abre cada cosa si no eliges otra.')}</p>`
+            +grupos.map(([titulo,roles])=>renderSection(titulo)+`<div class="detail-card">${roles.map(fila).join('')}</div>`).join('');
         wire();
     };
 
@@ -3503,18 +3384,16 @@ export async function renderAplicaciones(c){
         }
         const list=apps.map(a=>{
             const active=a.id===curId;
-            const _ic=appIconUrl(a.id,a.icon);
-            const icon=_ic
-                ? `<img src="${_ic}" class="app-pick-img" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'app-pick-glyph',textContent:'${m.glyph}'}))">`
-                : `<div class="app-pick-glyph">${m.glyph}</div>`;
-            return `<button class="app-pick-row${active?' active':''}" data-id="${esc(a.id)}">
-                ${icon}
+            return `<button type="button" class="app-pick-row${active?' active':''}" data-id="${esc(a.id)}" aria-pressed="${active}">
+                ${appIconHtml(a,m.glyph)}
                 <span class="app-pick-name">${esc(a.name)}</span>
-                ${active?'<svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M5 10l3 3 7-7" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+                <span class="app-pick-marca" aria-hidden="true"></span>
             </button>`;
         }).join('');
-        showDialog(`${_tr('Elegir')} · ${m.label}`, `<div class="app-pick-list">${list}</div>`,
-            {confirmText:null,cancelText:_tr('Cerrar'),onCancel:()=>{}});
+        showDialog(m.label, `${_tr('Elige la app predeterminada')}<div class="app-pick-list">${list}</div>`,
+            {confirmText:null,cancelText:_tr('Cancelar'),onCancel:()=>{}});
+        // El diálogo enfoca Cancelar; aquí lo que se viene a hacer es elegir.
+        (document.querySelector('.bk-overlay .app-pick-row.active')||document.querySelector('.bk-overlay .app-pick-row')).focus();
         // Wire the picker rows (the dialog is appended to body).
         document.querySelectorAll('.bk-overlay .app-pick-row').forEach(btn=>{
             btn.addEventListener('click',async()=>{
@@ -3832,14 +3711,14 @@ async function _renderBudsDetail(c, device){
         eq:ico('ecualizador',{size:22}),
         oidos:ico('buds',{size:22}),
         touch:ico('toque',{size:22}),
-        voice:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+        voice:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><rect x="8" y="1.8" width="8" height="13" rx="4" fill="currentColor"></rect><path d="M4.5 11.5a7.5 7.5 0 0 0 15 0M12 19.2v2.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>',
         conn:ico('bluetooth',{size:22}),
-        adv:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.5 5.5L20 8.5l-4 4 1 5.5L12 15.5 7 18l1-5.5-4-4 5.5-1z"/></svg>',
-        a11y:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="1.8"/><path d="M5 8l7 2 7-2M12 10v5l-3 6M12 15l3 6"/></svg>',
+        adv:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.700L12 16.800l-5.100 2.700 1-5.700-4.100-4 5.700-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/></g></svg>',
+        a11y:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><mask id="bp-accesibilidad-11" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff"></rect><circle cx="12" cy="6.5" r="2" fill="#000"></circle><path d="M6.8 10.6h10.4" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M12 11v3M12 13.6l-2.2 4.2M12 13.6l2.2 4.2" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></mask><g mask="url(#bp-accesibilidad-11)"><circle cx="12" cy="12" r="10" fill="currentColor"></circle></g></svg>',
         find:ico('buscar',{size:22}),
-        diag:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>',
+        diag:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><mask id="bp-diagnostico-12" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff"></rect><path d="M0 12.5h6.5l3-5.5 4.5 10 2.5-4.5H24" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></mask><g mask="url(#bp-diagnostico-12)"><rect x="1.5" y="2" width="21" height="20" rx="5.5" fill="currentColor"></rect></g></svg>',
         about:ico('info',{size:22}),
-        chevron:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
+        chevron:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>',
     };
 
     // Circular battery ring — icon inside, "Label %" below
@@ -4320,7 +4199,7 @@ async function _renderBudsTouch(c,device,status,sppConnected,gbcAvail){
     const TAP3_OPTS=TAP2_OPTS;
     const LONG_OPTS=[
         {value:'custom',label:'Ejecutar acción personalizada'},
-        {value:'voice',label:'Asistente de voz'},
+        ...(PAGINAS_OCULTAS.has('asistente')?[]:[{value:'voice',label:'Asistente de voz'}]),
         {value:'none',label:'Ninguno'},
     ];
 
@@ -4339,7 +4218,9 @@ async function _renderBudsTouch(c,device,status,sppConnected,gbcAvail){
         getSetting(_k('tap3En'),'1'),
         getSetting(_k('longEn'),'1'),
     ]);
-    const state={pinchL,pinchR,tap1,tap2,tap3,long:lng,
+    const state={pinchL,pinchR,tap1,tap2,tap3,
+        // Quien ya tenía guardado «voice» se quedaría sin opción marcada.
+        long:LONG_OPTS.some(o=>o.value===lng)?lng:'custom',
         pinchLEn:pinchLEn==='1',pinchREn:pinchREn==='1',
         tap1En:tap1En==='1',tap2En:tap2En==='1',tap3En:tap3En==='1',longEn:lngEn==='1'};
 

@@ -83,6 +83,7 @@
           "/usr/share/bookos-settings/sddm-theme/icons/random-selected.svg": "extra/sddm-theme/icons/random-selected.svg",
           "/usr/share/bookos-settings/sddm-theme/icons/control-bookbuds.svg": "extra/sddm-theme/icons/control-bookbuds.svg",
           "/usr/libexec/bookos-bookshare": "bookshare/target/release/bookos-bookshare",
+          "/usr/lib/systemd/user/bookos-settings.service": "extra/bookos-settings.service",
           "/usr/lib/systemd/user/bookos-bookshare.service": "bookshare/sistema/bookos-bookshare.service",
           "/usr/share/dbus-1/services/org.bookos.BookShare.service": "bookshare/sistema/org.bookos.BookShare.service"
         },
@@ -93,6 +94,7 @@
         "desktopTemplate": "linux/desktop.hbs"
       },
       "rpm": {
+        "release": "2",
         "depends": [
           "webkit2gtk4.1",
           "gtk3",
@@ -120,6 +122,7 @@
           "/usr/share/bookos-settings/sddm-theme/icons/random-selected.svg": "extra/sddm-theme/icons/random-selected.svg",
           "/usr/share/bookos-settings/sddm-theme/icons/control-bookbuds.svg": "extra/sddm-theme/icons/control-bookbuds.svg",
           "/usr/libexec/bookos-bookshare": "bookshare/target/release/bookos-bookshare",
+          "/usr/lib/systemd/user/bookos-settings.service": "extra/bookos-settings.service",
           "/usr/lib/systemd/user/bookos-bookshare.service": "bookshare/sistema/bookos-bookshare.service",
           "/usr/share/dbus-1/services/org.bookos.BookShare.service": "bookshare/sistema/org.bookos.BookShare.service"
         },

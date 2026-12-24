@@ -72,19 +72,19 @@ const DEFAULTS = {
     ...Object.fromEntries(Object.entries(LS_STRINGS).map(([k, key]) => [k, t(key)]))
 };
 
-// Iconos meteorológicos: trazos de Heroicons outline con stroke-width 2,
-// como manda el HIG al integrarlos (vienen a 1.5 de origen).
-const HERO = {
-    clear:  '<path d="M12 3v2.25M18.364 5.636l-1.591 1.591M21 12h-2.25M18.364 18.364l-1.591-1.591M12 18.75V21M7.227 16.773l-1.591 1.591M5.25 12H3M7.227 7.227L5.636 5.636"/><path d="M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/>',
-    clouds: '<path d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/>',
-    partly: '<path d="M17 5.5v1.6M20.5 9h-1.6M15.5 6.2l-1.1 1.1"/><path d="M18.5 9.6a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 0 1 4.8 0Z"/><path d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/>',
-    night:  '<path d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"/>',
-    rain:   '<path d="M2.25 13a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 13Z"/><path d="M7.5 19.5l-1 2.5M12 19.5l-1 2.5M16.5 19.5l-1 2.5"/>'
+// Iconos meteorológicos: los de Icons/propio.
+const TIEMPO = {
+    clear:  '<circle cx="12" cy="12" r="6.6" fill="currentColor"></circle><g opacity="0.85"><path d="M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4M4.8 4.8l1 1M18.2 18.2l1 1M4.8 19.2l1-1M18.2 5.8l1-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></g>',
+    clouds: '<g transform="translate(-0.348 -0.348) scale(1.029)"><path d="M7 19a4.500 4.500 0 0 1-.5-9 5.500 5.500 0 0 1 10.700-1A4.600 4.600 0 0 1 17.500 19z" fill="currentColor"/></g>',
+    partly: '<g transform="translate(-0.960 -0.960) scale(1.08)"><mask id="%ID%k78" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff"/><g transform="translate(3.500 3.400) scale(.820)"><path d="M7 19a4.500 4.500 0 0 1-.5-9 5.500 5.500 0 0 1 10.700-1A4.600 4.600 0 0 1 17.500 19z" fill="none" stroke="#000" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></mask><g mask="url(#%ID%k78)"><circle cx="9" cy="9" r="3.2" fill="currentColor"/><path d="M9 4.400v-1.200M4.400 9H3.200M5.700 5.700l-.8-.8M12.300 5.700l.8-.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(3.500 3.400) scale(.820)"><path d="M7 19a4.500 4.500 0 0 1-.5-9 5.500 5.500 0 0 1 10.700-1A4.600 4.600 0 0 1 17.500 19z" fill="currentColor"/></g></g>',
+    night:  '<g fill="currentColor"><path fill-rule="evenodd" d="M9.528 1.718a.75.75 0 0 1 .162.819A8.97 8.97 0 0 0 9 6a9 9 0 0 0 9 9 8.97 8.97 0 0 0 3.463-.69.75.75 0 0 1 .981.98 10.503 10.503 0 0 1-9.694 6.46c-5.799 0-10.5-4.7-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 0 1 .818.162Z" clip-rule="evenodd"></path></g>',
+    rain:   '<g transform="translate(-1.224 -1.224) scale(1.102)"><g transform="translate(1.800 -.900) scale(.850)"><path d="M7 19a4.500 4.500 0 0 1-.5-9 5.500 5.500 0 0 1 10.700-1A4.600 4.600 0 0 1 17.500 19z" fill="currentColor"/></g><path d="M8 18.500l-1 2M12 18.500l-1 2M16 18.500l-1 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>'
 };
+// Id de máscara por copia: repetido, se perderían si la primera está oculta.
+let _wxSerie = 0;
 const wxIcon = (kind, cls) =>
-    `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${
-        HERO[kind] || HERO.clear}</svg>`;
+    `<svg class="${cls}" viewBox="0 0 24 24" fill="none">${
+        (TIEMPO[kind] || TIEMPO.clear).replaceAll("%ID%", `wx${++_wxSerie}-`)}</svg>`;
 
 // Estados del tiempo con los colores exactos del Figma
 // (ver BookOS-HIG/widgets-tokens.md). Los dos últimos son degradados.

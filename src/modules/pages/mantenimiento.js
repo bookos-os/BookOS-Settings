@@ -13,7 +13,7 @@ const CACHES_VISIBLES=6;
 const llamar=async(metodo,carga)=>JSON.parse(await tauriInvoke('mantenimiento',{metodo,carga:carga===undefined?null:JSON.stringify(carga)}));
 const vigente=()=>{const epoca=window._navEpoch;return()=>window._navEpoch===epoca;};
 
-function bytes(n){
+export function bytes(n){
     const unidades=['B','KB','MB','GB','TB'];
     let v=n,i=0;
     while(v>=1024&&i<unidades.length-1){v/=1024;i++;}
@@ -236,7 +236,7 @@ function htmlBusqueda(){
         +renderSection('Lo que más ocupa en tu carpeta')
         +renderCard(d.carpetas.map(f=>`<div class="detail-item mt-carpeta"><div class="mt-carpeta-fila"><span class="dt">${esc(f.nombre)}</span><span class="mt-tam">${bytes(f.bytes)}</span></div>${barra(porcentaje(f.bytes,maximo))}</div>`));
 }
-const chevronHtml=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--tx2)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>`;
+const chevronHtml=`<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="var(--tx2)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
 
 async function renderAlmacenamiento(c,todasLasCaches=false){
     const sigue=vigente();

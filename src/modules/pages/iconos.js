@@ -71,19 +71,19 @@ export const MACIZOS={
     'zap':`<g fill="currentColor"><path fill-rule="evenodd" d="M14.615 1.595a.75.75 0 0 1 .359.852L12.982 9.75h7.268a.75.75 0 0 1 .548 1.262l-10.5 11.25a.75.75 0 0 1-1.272-.71l1.992-7.302H3.75a.75.75 0 0 1-.548-1.262l10.5-11.25a.75.75 0 0 1 .913-.143Z" clip-rule="evenodd"/></g>`,
 };
 export const LUCIDE={
-    'rotate-cw':`<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/> <path d="M21 3v5h-5"/>`,
-    'loader':`<path d="M12 2v4"/> <path d="m16.2 7.8 2.9-2.9"/> <path d="M18 12h4"/> <path d="m16.2 16.2 2.9 2.9"/> <path d="M12 18v4"/> <path d="m4.9 19.1 2.9-2.9"/> <path d="M2 12h4"/> <path d="m4.9 4.9 2.9 2.9"/>`,
-    'arrow-up-right':`<path d="M7 7h10v10"/> <path d="M7 17 17 7"/>`,
-    'check':`<path d="M20 6 9 17l-5-5"/>`,
-    'x':`<path d="M18 6 6 18"/> <path d="m6 6 12 12"/>`,
-    'arrow-left':`<path d="m12 19-7-7 7-7"/> <path d="M19 12H5"/>`,
-    'skip-back':`<path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/> <path d="M3 20V4"/>`,
-    'skip-forward':`<path d="M21 4v16"/> <path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/>`,
-    'play':`<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>`,
-    'pencil':`<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/> <path d="m15 5 4 4"/>`,
-    'copy':`<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`,
-    'upload':`<path d="M12 3v12"/> <path d="m17 8-5-5-5 5"/> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>`,
-    'download':`<path d="M12 15V3"/> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/> <path d="m7 10 5 5 5-5"/>`,
+    'rotate-cw':`<g transform="translate(-1.224 -1.224) scale(1.102)"><path d="M19.500 12a7.500 7.500 0 0 1-13 5.100M4.500 12a7.500 7.500 0 0 1 13-5.100" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.600 3.500v3.600H14M6.400 20.500v-3.600H10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    'loader':`<g transform="translate(-0.708 -0.708) scale(1.059)"><path d="M12 3v4" transform="rotate(0 12 12)" stroke="currentColor" stroke-opacity="0.18" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(45 12 12)" stroke="currentColor" stroke-opacity="0.30" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(90 12 12)" stroke="currentColor" stroke-opacity="0.41" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(135 12 12)" stroke="currentColor" stroke-opacity="0.53" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(180 12 12)" stroke="currentColor" stroke-opacity="0.64" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(225 12 12)" stroke="currentColor" stroke-opacity="0.76" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(270 12 12)" stroke="currentColor" stroke-opacity="0.88" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M12 3v4" transform="rotate(315 12 12)" stroke="currentColor" stroke-opacity="0.99" stroke-width="2.4" stroke-linecap="round" fill="none"/></g>`,
+    'arrow-up-right':`<g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M13.500 4H20v6.500M20 4l-8.500 8.500" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.500 14v3.500A2.500 2.500 0 0 1 15 20H6.500A2.500 2.500 0 0 1 4 17.500V9a2.500 2.500 0 0 1 2.500-2.500H10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    'check':`<g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M4.500 12.500l5 5L19.500 6.500" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    'x':`<g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    'arrow-left':`<g transform="translate(-1.620 -1.620) scale(1.135)"><g transform="rotate(-90 12 12)"><path d="M12 20V4.5M5.5 11L12 4.5 18.5 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></g>`,
+    'skip-back':`<g transform="translate(-1.620 -1.620) scale(1.135)"><g transform="translate(24 0) scale(-1 1)"><path d="M4 6v12c0 .800.900 1.300 1.600.900l9-6c.600-.400.600-1.400 0-1.800l-9-6C4.900 4.700 4 5.200 4 6z" fill="currentColor"/><rect x="17.2" y="5" width="2.6" height="14" rx="1.3" fill="currentColor"/></g></g>`,
+    'skip-forward':`<g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M4 6v12c0 .800.900 1.300 1.600.900l9-6c.600-.400.600-1.400 0-1.800l-9-6C4.900 4.700 4 5.200 4 6z" fill="currentColor"/><rect x="17.2" y="5" width="2.6" height="14" rx="1.3" fill="currentColor"/></g>`,
+    'play':`<g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M7.500 5v14c0 .900 1 1.500 1.800 1l10.600-7c.700-.500.700-1.500 0-2L9.300 4C8.500 3.500 7.500 4.100 7.500 5z" fill="currentColor"/></g>`,
+    'pencil':`<g transform="translate(-1.620 -1.620) scale(1.135)"><mask id="%ID%0" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff"/><path d="M13 6.500l4.500 4.500" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></mask><g mask="url(#%ID%0)"><path d="M15.2 4.3a2.2 2.2 0 0 1 3.1 0l1.4 1.4a2.2 2.2 0 0 1 0 3.1L9.5 19c-.3.3-.7.5-1.1.6l-3.7.9c-.6.1-1.1-.4-1-1l.9-3.7c.1-.4.3-.8.6-1.1z" fill="currentColor"/></g></g>`,
+    'copy':`<g transform="translate(-1.620 -1.620) scale(1.135)"><mask id="%ID%0" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff"/><rect x="7.6" y="7.6" width="15.3" height="15.3" rx="4.6" fill="#000"/></mask><g mask="url(#%ID%0)"><rect x="2.5" y="2.5" width="12.5" height="12.5" rx="3.2" fill="currentColor"/></g><rect x="9" y="9" width="12.5" height="12.5" rx="3.2" fill="currentColor"/></g>`,
+    'upload':`<g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M12 15V4M7.500 8.500L12 4l4.500 4.500" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v2.500A2.500 2.500 0 0 0 6.500 20h11a2.500 2.500 0 0 0 2.500-2.500V15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    'download':`<g transform="translate(-1.224 -1.224) scale(1.102)"><path d="M12 3.500v11M7.500 10.500l4.500 4.500 4.500-4.500" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v2.500A2.500 2.500 0 0 0 6.500 20h11a2.500 2.500 0 0 0 2.500-2.500V15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`,
 };
 
 let _serie=0;
@@ -98,5 +98,5 @@ export function ico(nombre,{size=16,sw=2,cls=''}={}){
     if(macizo!==undefined)return `${abre} fill="none">${macizo.replaceAll('%ID%',`ico${++_serie}`)}</svg>`;
     const d=LUCIDE[nombre];
     if(d===undefined)throw new Error(`icono sin definir: ${nombre}`);
-    return `${abre} fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    return `${abre} fill="none">${d.replaceAll('%ID%',`ico${++_serie}`)}</svg>`;
 }

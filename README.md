@@ -24,7 +24,7 @@ Built with **Tauri 2**, vanilla JavaScript ES modules, and native Rust backend s
 
 ## Features
 
-BookOS Settings organizes configuration into 24 specialized panels:
+BookOS Settings organizes configuration into 23 specialized panels:
 
 | Category | Description & Capabilities |
 |---|---|
@@ -34,7 +34,6 @@ BookOS Settings organizes configuration into 24 specialized panels:
 | **Keyboard** | Key repeat delay and speed, keyboard layout switching (xkb), and system shortcut configuration. |
 | **Touchpad & Mouse** | Sensitivity and acceleration tuning, natural scrolling, button reversal, multi-finger gesture options, and shake-to-find cursor helper. |
 | **Sound** | Per-application volume mixing, input/output device selector with human-friendly naming («Laptop speakers», «HDMI»), audio profiles, volume key feedback, and system event sounds (lock, unlock, screenshots). |
-| **Voice Assistant** | Integration with the local `org.bookos.Assistant` service («Zenith»): voice training, hotword activation («Oye Zenith» / «Hey Zenith»), and audio device selection. |
 | **Notifications** | Focus modes (Work, Study, Gaming), automatic gaming detection, Do Not Disturb (DND) scheduling, per-app alert silencing. |
 | **Display** | Screen brightness, resolution, refresh rates, display scaling, multi-monitor topology, Variable Refresh Rate (VRR) with EDID capability filtering, and interactive screensavers (DVD bounce, clock, waves). |
 | **Battery & Power** | Samsung performance modes (Silent, Normal, High Performance), fan profile control, adaptive charging limiter (80%), USB-C charging behavior, and unified low-power mode. |
@@ -288,7 +287,7 @@ WAYLAND_DISPLAY=$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY XDG_RUNTIME_DIR=/tmp/bks-rt \
 
 The package installs systemd units for advanced Samsung hardware management:
 
-- **Adaptive Battery Charging** (caps charge to 80% on prolonged AC connection):
+- **Carga adaptativa**. Con el historial del registrador de batería, aplaza los últimos cinco puntos del límite configurado (80 % por defecto). Reanuda la carga con el tiempo estimado a la potencia que recibe la batería y 15 minutos de margen antes de la hora habitual de desenchufar. Si faltan datos, aplica el límite habitual desde el principio.
   ```bash
   sudo systemctl enable --now bookos-battery-adaptive.timer
   ```

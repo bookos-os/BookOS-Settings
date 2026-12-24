@@ -1,5 +1,5 @@
 import {startSystemEvents} from './modules/system-events.js';
-import{renderHome,searchIndex,subSearchIndex}from'./modules/home.js';
+import{renderHome,searchIndex,subSearchIndex,PAGINAS_OCULTAS}from'./modules/home.js';
 import{t,getLang}from'./modules/i18n.js';
 // The heavy page renderers in pages.js are dynamically imported on first
 // navigation to keep cold start fast.
@@ -68,7 +68,7 @@ function renderHomeLanding(){
                 ${quick.map(([page,icon,title,sub])=>`<button class="home-quick-card" type="button" data-page="${page}">
                     <img src="assets/${icon}" alt="" class="home-quick-icon">
                     <span class="home-quick-copy"><strong>${t(title)}</strong><small data-estado="${page}">${t(sub)}</small></span>
-                    <span class="home-quick-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+                    <span class="home-quick-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg></span>
                 </button>`).join('')}
             </div>
         </div>
@@ -198,6 +198,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
     pages.buds='renderBuds';              // la isla de los auriculares (bookos-budsd)
     const pageAliases={red:'conexiones',brillo:'pantalla',volumen:'sonido'};
     Object.entries(pageAliases).forEach(([a,t])=>{ if(!pages[a]) pages[a]=pages[t]; });
+    PAGINAS_OCULTAS.forEach(id=>delete pages[id]);
     // Resolve+invoke a page renderer, loading the renderers module on first use.
     // The guarded container drops writes if the user navigated away meanwhile.
     function renderPage(id,container){
@@ -615,6 +616,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
         // Sub-setting matches — show items that didn't already match by parent page
         const visiblePages=new Set([...sb.querySelectorAll('.card:not(.hidden) .item[data-page]:not(.hidden)')].map(i=>i.dataset.page));
         const subMatches=subSearchIndex.filter(s=>{
+            if(PAGINAS_OCULTAS.has(s.parent))return false;
             if(visiblePages.has(s.parent))return false;
             return _hit(q,s.title,s.keywords);
         }).slice(0,30);
@@ -686,8 +688,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
             document.getElementById('close')?.addEventListener('click',()=>w.close());
             const mx=document.getElementById('maximize');
             // Iconos y no caracteres: ☐ y ❐ salían distintos con cada fuente.
-            const ICONO_MAX='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
-            const ICONO_RESTAURAR='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="12" height="12" rx="2.5"/><path d="M8 8V6.5A2.5 2.5 0 0 1 10.5 4h7A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H16"/></svg>';
+            const ICONO_MAX='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><rect x="5" y="5" width="14" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/></g></svg>';
+            const ICONO_RESTAURAR='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><rect x="4" y="8" width="12" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 4.500h8.500a3 3 0 0 1 3 3V16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
             const toggleMax=async()=>{
                 if(await w.isMaximized()){await w.unmaximize();mx.innerHTML=ICONO_MAX;mc?.classList.add('windowed');}
                 else{await w.maximize();mx.innerHTML=ICONO_RESTAURAR;mc?.classList.remove('windowed');}

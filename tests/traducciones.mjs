@@ -148,7 +148,7 @@ test('Los catálogos conservan todos sus marcadores',()=>{
 
 test('Los textos HTML de páginas y ventanas tienen traducción',()=>{
     const contexto=contextoIngles();
-    const neutros=new Set(['Ethernet','MAC:','Madrid','18ºC','A','B','Win+L','Wi-Fi','Bluetooth','Book Share']);
+    const neutros=new Set(['Ethernet','MAC:','Madrid','18ºC','A','B','Win+L','CPU 12%','1,2 MB/s','7,5 W','Wi-Fi','Bluetooth','Book Share']);
     for(const ruta of ['../src/modules/pages.js','../src/modules/pages/desktop.js','../src/modules/pages/sddm-editor.js']){
         const fuente=readFileSync(new URL(ruta,import.meta.url),'utf8');
         for(const coincidencia of fuente.matchAll(/>([^<>$`{}]+)</g)){

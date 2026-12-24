@@ -1,0 +1,21 @@
+[Unit]
+Description=Servicio de fondo de Ajustes: avisos de batería y actualizaciones
+PartOf=graphical-session.target
+# Si se cae cinco veces en cinco minutos, algo va mal de verdad: se para y lo
+# cuenta el registro en vez de reiniciarse sin fin.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+ExecStart=/usr/bin/bookos-settings --servicio
+# always y no on-failure: un SIGTERM suelto cuenta como salida limpia y también
+# deja sin avisos. `systemctl --user stop` lo sigue parando.
+Restart=always
+RestartSec=5
+# 3 es que ya hay otro servicio en marcha.
+RestartPreventExitStatus=3
+# El aviso de actualizaciones abre la ventana de Ajustes desde aquí: reiniciar
+# el servicio no debe cerrarla.
+KillMode=process
+# Sin [Install]: lo arranca `bookos-settings --hidden` desde el autoarranque,
+# que es lo que quita el interruptor de Ajustes.

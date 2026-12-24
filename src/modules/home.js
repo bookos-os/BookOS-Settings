@@ -30,6 +30,7 @@ export const searchIndex=[
 // (used by full pages demoted from the sidebar into a section of another page).
 export const subSearchIndex=[
 {parent:'inicio',title:'Número de escritorios',keywords:['escritorios','virtuales']},
+{parent:'avanzadas',title:'Gestos táctiles',keywords:['gestos','tactil','deslizar','atras','bordes','extras','gestures','touch','swipe']},
 {parent:'avanzadas',title:'Actividades dinámicas',keywords:['actividades','temporizador','animaciones']},
 {parent:'accesibilidad',title:'Reducir efectos y animaciones',keywords:['efectos','animaciones','reducidos','movimiento','reducir','motion','reduce','mareo']},
 {parent:'accesibilidad',title:'Teclas especiales',keywords:['teclas','pegajosas','especiales','sticky','mayus','ctrl','alt','modificador']},
@@ -149,13 +150,17 @@ export const subSearchIndex=[
 
 import{t}from'./i18n.js';
 
+// Páginas que aún no se publican. El código sigue en el repo; quitar el id de
+// aquí la devuelve a la barra, al buscador y a `--page`.
+export const PAGINAS_OCULTAS=new Set(['asistente']);
+
 const ic=s=>`<div class="item-icon"><img src="assets/${s}" alt=""></div>`;
 // Earbuds icon for the Home profile-card shortcut — reuses the same SVG art as
 // the Buds page rings (looks clean, never emoji).
 // Como máscara y no como <img>: los SVG son trazo oscuro y en tema oscuro no
 // se veían. Así toman el color del texto.
 const BUDS_SVG=`<span class="home-buds-pair"><i style="--src:url(assets/budsleft.svg)"></i><i style="--src:url(assets/budsright.svg)"></i></span>`;
-const it=(page,icon,key)=>`<div class="item" data-page="${page}" tabindex="0" role="button" title="${t(key)}" aria-label="${t(key)}">${ic(icon)}<div class="item-texts"><span class="title">${t(key)}</span><span class="subtitle">${t(key+'_sub')}</span></div></div>`;
+const it=(page,icon,key)=>PAGINAS_OCULTAS.has(page)?'':`<div class="item" data-page="${page}" tabindex="0" role="button" title="${t(key)}" aria-label="${t(key)}">${ic(icon)}<div class="item-texts"><span class="title">${t(key)}</span><span class="subtitle">${t(key+'_sub')}</span></div></div>`;
 
 export function renderHome(u){
     const name=u?.display_name||t('user');

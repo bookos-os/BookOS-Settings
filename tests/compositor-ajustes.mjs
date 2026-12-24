@@ -561,7 +561,7 @@ test('Touchpad/ratón y Accesibilidad: agitar_cursor en ambas páginas y preserv
     const {ctx,root}=createHarness(async(cmd,args)=>{
         calls.push({cmd,args});
         if(cmd==='bookos_get_config')return JSON.stringify({
-            velocidad_touchpad:0,velocidad_raton:0,toque_para_clic:true,scroll_natural:true,agitar_cursor:true,
+            velocidad_touchpad:0,velocidad_raton:0,toque_para_clic:true,scroll_natural:true,scroll_natural_raton:false,agitar_cursor:true,
             alto_contraste:false,efectos:'completos',bloqueo_animaciones:true,actividades_animaciones:true,
         });
         if(cmd==='bookos_apply_config')return JSON.stringify({ok:true});
@@ -570,6 +570,15 @@ test('Touchpad/ratón y Accesibilidad: agitar_cursor en ambas páginas y preserv
 
     await ctx.desktop.input(root);
     assert.equal(root.querySelectorAll('.detail-card').length,3);
+    const raton=root.querySelector('[data-toggle="scroll_natural_raton"]');
+    const touchpad=root.querySelector('[data-toggle="scroll_natural"]');
+    assert.equal(raton.classList.contains('active'),false);
+    await raton.click();
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1).args)),{config:{scroll_natural_raton:true}});
+    assert.ok(touchpad.classList.contains('active'));
+    await touchpad.click();
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1).args)),{config:{scroll_natural:false}});
+    assert.ok(raton.classList.contains('active'));
     const tInput=root.querySelector('[data-toggle="agitar_cursor"]');
     assert.ok(tInput&&tInput.classList.contains('active'));
     await tInput.click();

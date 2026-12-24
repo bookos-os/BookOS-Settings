@@ -20,7 +20,7 @@ const WIDGETS_BARRA={
     bateria:['Batería','Carga y tiempo restante'],
     'bateria-simple':['Batería (trazo simple)','La misma, con el icono de los demás widgets'],
     bluetooth:['Bluetooth',''],
-    red:['Red',''],
+    red:['Redes',''],
     volumen:['Volumen',''],
     brillo:['Brillo',''],
     usuarios:['Usuarios','Cambio rápido de cuenta'],
@@ -31,29 +31,40 @@ const WIDGETS_BARRA={
     trafico:['Tráfico de red','Bajada y subida'],
     consumo:['Consumo','Vatios que gasta o carga la batería']
 };
-// Los macizos son las piezas con las que la barra compone cada widget
-// (bookos-shell/assets/iconos/panel), así lo que se ve aquí es lo que dibuja el
-// panel. Escritorios y la batería simple siguen en línea porque allí también:
-// son «monitor», con la cifra, y el escalón «bateria-50». La batería con
-// porcentaje la dibuja el panel por código, esta es una aproximación.
+// Las piezas con las que la barra compone cada widget, copiadas de
+// bookos-desktop/crates/bookos-shell/assets/iconos (panel/, monitor y
+// bateria-50) y montadas como en src/widgets: lo apagado va al 28 % (TENUE).
+// Los de iconos.js no valen aquí: comparten familia, pero el altavoz, el Wi-Fi
+// y el chip son otros dibujos.
+const pieza=d=>`<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">${d}</svg>`;
 const ICONO_WIDGET={
-    escritorios:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="3.5"/><path d="M8 21h8M12 17v4"/></svg><span class="pw-txt">1</span>`,
-    privacidad:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.6" fill="#FF9F0A"/><circle cx="12" cy="12" r="2.6" fill="#30D158"/><circle cx="19" cy="12" r="2.6" fill="#BF5AF2"/></svg>`,
-    bateria:`<span class="pw-rayo"><svg viewBox="2 1 12 14" fill="currentColor"><path fill-rule="evenodd" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z" clip-rule="evenodd"/></svg></span><span class="pw-pila"><i></i><b>80</b></span>`,
-    'bateria-simple':`<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5402" stroke="currentColor" aria-hidden="true" data-slot="icon"><g data-bookos-optico="1" transform="translate(12 12) scale(0.9739) translate(-12.0000 -12.8000)"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10.5h.375c.621 0 1.125.504 1.125 1.125v2.25c0 .621-.504 1.125-1.125 1.125H21M4.5 10.5h6.75V15H4.5v-4.5ZM3.75 18h15A2.25 2.25 0 0 0 21 15.75v-6a2.25 2.25 0 0 0-2.25-2.25h-15A2.25 2.25 0 0 0 1.5 9.75v6A2.25 2.25 0 0 0 3.75 18Z"/></g></svg>`,
-    bluetooth:ico('bluetooth',{size:20}),
-    red:ico('wifi',{size:20}),
-    volumen:ico('volumen',{size:20}),
-    brillo:ico('brillo',{size:20}),
-    usuarios:ico('usuario',{size:20}),
-    notificaciones:ico('bell',{size:20}),
-    control:ico('control',{size:20}),
+    escritorios:pieza(`<rect x="2.3" y="3.3" width="19.4" height="13.4" rx="4" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 17v3.7M8.2 20.7h7.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`)+'<span class="pw-txt">1</span>',
+    privacidad:pieza(`<path d="M13.50 4.96A7.2 7.2 0 0 1 18.85 14.22" stroke="#FF9F0A" stroke-width="3.6" stroke-linecap="round"/><path d="M17.35 16.82A7.2 7.2 0 0 1 6.65 16.82" stroke="#30D158" stroke-width="3.6" stroke-linecap="round"/><path d="M5.15 14.22A7.2 7.2 0 0 1 10.50 4.96" stroke="#BF5AF2" stroke-width="3.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/>`),
+    // El cuerpo y la punta, con las medidas de pastilla_svg (widgets/bateria.rs).
+    bateria:`<span class="pw-rayo"><svg viewBox="2 1 12 14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z" clip-rule="evenodd"/></svg></span><span class="pw-pila"><svg viewBox="0 0 33 20" aria-hidden="true"><clipPath id="pw-cuerpo"><rect x="1" y="2.5" width="28.5" height="15" rx="4.5"/></clipPath><rect x="1" y="2.5" width="28.5" height="15" rx="4.5" fill="currentColor" fill-opacity=".28"/><rect x="1" y="2.5" width="22.8" height="15" fill="#7dff9b" clip-path="url(#pw-cuerpo)"/><rect x="30.4" y="7.5" width="1.8" height="5" rx=".9" fill="currentColor" fill-opacity=".4"/></svg><b>80</b></span>`,
+    'bateria-simple':pieza(`<clipPath id="pw-bateria-50"><rect x="1" y="6.75" width="19.95" height="10.5" rx="3.15"/></clipPath><rect x="1" y="6.75" width="19.95" height="10.5" rx="3.15" fill="currentColor" fill-opacity=".28"/><rect x="1" y="6.75" width="9.97" height="10.5" fill="currentColor" clip-path="url(#pw-bateria-50)"/><rect x="21.8" y="10.25" width="1.3" height="3.5" rx=".65" fill="currentColor" fill-opacity="0.4"/>`),
+    bluetooth:pieza(`<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`),
+    red:pieza(`<circle cx="12" cy="18.6" r="2" fill="currentColor"/><path d="M7.9 14.6a5.8 5.8 0 0 1 8.2 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4.6 11.3a10.5 10.5 0 0 1 14.8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M1.4 8a15 15 0 0 1 21.2 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>`),
+    volumen:pieza(`<path d="M3 9.2c0-.7.5-1.2 1.2-1.2H7l4.4-3.9c.6-.5 1.6-.1 1.6.7v14.4c0 .8-1 1.2-1.6.7L7 16H4.2c-.7 0-1.2-.5-1.2-1.2z" fill="currentColor"/><path d="M15.6 9.6a3.4 3.4 0 0 1 0 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18.1 7.2a6.8 6.8 0 0 1 0 9.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><g opacity=".28"><path d="M20.6 4.8a10.2 10.2 0 0 1 0 14.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></g>`),
+    brillo:pieza(`<circle cx="12" cy="12" r="6.6" fill="currentColor"/><path d="M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4M4.8 4.8l1 1M18.2 18.2l1 1M4.8 19.2l1-1M18.2 5.8l1-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`),
+    usuarios:pieza(`<mask id="pw-usuario"><rect width="24" height="24" fill="#fff"/><circle cx="12" cy="9.4" r="3.3" fill="#000000"/><path d="M5.9 18.2c1.2-2.6 3.5-3.9 6.1-3.9s4.9 1.3 6.1 3.9a8.6 8.6 0 0 1-12.2 0z" fill="#000000"/></mask><circle mask="url(#pw-usuario)" cx="12" cy="12" r="10" fill="currentColor"/>`),
+    notificaciones:pieza(`<path d="M12 2.5a6.3 6.3 0 0 0-6.3 6.3v4.4l-1.6 2.6c-.4.7.1 1.6.9 1.6h14c.8 0 1.3-.9.9-1.6l-1.6-2.6V8.8A6.3 6.3 0 0 0 12 2.5z" fill="currentColor"/><path d="M9.4 19.2a2.7 2.7 0 0 0 5.2 0z" fill="currentColor"/>`),
+    control:pieza(`<mask id="pw-control"><rect width="24" height="24" fill="#fff"/><rect x="4.5" y="5.5" width="15" height="5" rx="2.5" fill="#000000"/><rect x="4.5" y="13.5" width="9" height="5" rx="2.5" fill="#000000"/></mask><rect mask="url(#pw-control)" x="1.5" y="2" width="21" height="20" rx="5.5" fill="currentColor"/>`),
     // d/M/yy H:mm sin ceros delante, el formato de reloj.rs.
     reloj:`<span class="pw-txt">${(f=>`${f.getDate()}/${f.getMonth()+1}/${String(f.getFullYear()%100).padStart(2,'0')} ${f.getHours()}:${String(f.getMinutes()).padStart(2,'0')}`)(new Date())}</span>`,
-    monitor:'<span class="pw-txt">CPU 12%</span>',
-    trafico:'<span class="pw-txt">↓ 1,2 MB/s</span>',
-    consumo:'<span class="pw-txt">7,5 W</span>'
+    monitor:pieza(`<path d="M8 1.5v2.5M8 20v2.5M1.5 8h2.5M20 8h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12h2.5M20 12h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 1.5v2.5M16 20v2.5M1.5 16h2.5M20 16h2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><g opacity=".28"><rect x="5" y="5" width="14" height="14" rx="3.5" fill="currentColor"/></g><clipPath id="pw-chip-1"><rect x="5" y="5" width="14" height="14" rx="3.5"/></clipPath><rect clip-path="url(#pw-chip-1)" x="5" y="15.5" width="14" height="3.5" fill="currentColor"/>`)+'<span class="pw-txt">CPU 12%</span>',
+    trafico:pieza(`<path d="M8 3v15M3.5 13.5 8 18l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><g opacity=".28"><path d="M16 21V6M11.5 10.5 16 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>`)+'<span class="pw-txt">1,2 MB/s</span>',
+    consumo:pieza(`<g opacity=".28"><path transform="translate(1.5 1) scale(1.45)" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z" fill="currentColor"/></g><clipPath id="pw-rayo-2"><path transform="translate(1.5 1) scale(1.45)" d="M9.58 1.077a.75.75 0 0 1 .405.82L9.165 6h4.085a.75.75 0 0 1 .567 1.241l-6.5 7.5a.75.75 0 0 1-1.302-.638L6.835 10H2.75a.75.75 0 0 1-.567-1.241l6.5-7.5a.75.75 0 0 1 .897-.182Z"/></clipPath><rect clip-path="url(#pw-rayo-2)" x="0" y="12.0" width="24" height="11.0" fill="currentColor"/>`)+'<span class="pw-txt">7,5 W</span>'
 };
+// Lo que deja ver cada superficie de cristal: `opacidad_material` de
+// bookos-shell/src/tema.rs, que da a la barra, al dock y a los avisos un grosor
+// distinto. Hay que mantenerlos a la par.
+const opacidadesMaterial=nivel=>{
+    const f=nivel/50;
+    const opacidad=(media,minima)=>f<=1?1+(media-1)*f:media+(minima-media)*(f-1);
+    return {'--material-barra':opacidad(0.68,0.48),'--material-dock':opacidad(0.72,0.48),'--material-aviso':opacidad(0.80,0.52)};
+};
+const estiloMaterial=nivel=>Object.entries(opacidadesMaterial(nivel)).map(([k,v])=>`${k}:${v}`).join(';');
 // Menú y deslizador propios en vez de <select> e <input type=number>: el menú
 // nativo de WebKitGTK es un GtkMenu sin tema y la casilla numérica sale blanca
 // y corta decimales («0,0799» en la posición del reloj).
@@ -263,17 +274,7 @@ export async function appearance(c,icons){
     };
     const cristalActivo=()=>d.superficies==='cristal'&&cristalDisponible();
     const puedeAjustar=Number.isInteger(d.cristal_transparencia);
-    const opacidades=(modo,nivel)=>{
-        const oscuro=vistaOscura(modo), fraccion=nivel/50;
-        const opacidad=(media,minima)=>fraccion<=1?1+(media-1)*fraccion:media+(minima-media)*(fraccion-1);
-        return {
-            '--material-barra':opacidad(0.64,0.48),
-            '--material-dock':opacidad(oscuro?0.72:0.74,0.50),
-            '--material-aviso':opacidad(0.76,0.75),
-        };
-    };
     const nivelInicial=puedeAjustar?d.cristal_transparencia:50;
-    const opacidadInicial=Object.entries(opacidades(d.tema,nivelInicial)).map(([k,v])=>`${k}:${v}`).join(';');
     const horas=`<div class="ap-horas"${d.tema==='automatico'?'':' hidden'}>
         ${renderRowItem('Tema claro desde','',`<input class="bk-time" data-config="tema_claro_desde" type="time" value="${esc(d.tema_claro_desde)}">`)}
         ${renderRowItem('Tema oscuro desde','',`<input class="bk-time" data-config="tema_oscuro_desde" type="time" value="${esc(d.tema_oscuro_desde)}">`)}
@@ -290,14 +291,14 @@ export async function appearance(c,icons){
             ${d.superficies!==undefined?`
                 <div class="theme-block-divider"></div>
                 ${renderRowItem('Material del sistema','',`<div class="bk-seg" role="group" aria-label="${esc(_tr('Material del sistema'))}">${segMaterial}</div>`)}
-                <div class="ap-material-vista ${vistaOscura(d.tema)?'oscuro':'claro'} ${cristalActivo()?'cristal':'solido'}" style="${opacidadInicial}" data-vista-material aria-hidden="true">
-                    <div class="ap-material-barra">
+                <div class="vista-mat ap-material-vista ${vistaOscura(d.tema)?'oscuro':'claro'} ${cristalActivo()?'cristal':'solido'}" style="${estiloMaterial(nivelInicial)}" data-vista-material aria-hidden="true">
+                    <div class="mat ap-material-barra">
                         <span class="ap-material-escritorio"><b></b><b></b>${esc(d.nombres_escritorios?.[0]||_tr('Escritorio'))}</span>
                         <span class="ap-material-estado">${ICONO_WIDGET.red}${ICONO_WIDGET.control}</span>
                     </div>
-                    <div class="ap-material-aviso"><strong>${esc(_tr('Notificaciones'))}</strong><span>${esc(_tr('Este es un aviso de prueba de Ajustes.'))}</span></div>
-                    <div class="ap-material-dock">
-                        ${['launchpad','bookos-explorer','bookos-player','bookos-settings'].map(icono=>`<img src="./assets/apps/${icono}.svg" alt="">`).join('')}
+                    <div class="mat ap-material-aviso"><strong>${esc(_tr('Notificaciones'))}</strong><span>${esc(_tr('Este es un aviso de prueba de Ajustes.'))}</span></div>
+                    <div class="mat dock-bar">
+                        ${['launchpad','bookos-explorer','bookos-player','bookos-settings'].map(icono=>`<i class="con-icono"><img src="./assets/apps/${icono}.svg" alt=""></i>`).join('')}
                     </div>
                 </div>
                 <div class="ap-material-control bk-slider-row">
@@ -334,8 +335,8 @@ export async function appearance(c,icons){
     const transparencia=c.querySelector('#ap-cristal-transparencia');
     const valorTransparencia=c.querySelector('#ap-valor-transparencia');
     let guardandoTransparencia=false;
-    const pintarTransparencia=(modo,nivel)=>{
-        for(const [clave,valor] of Object.entries(opacidades(modo,nivel)))vistaMaterial.style.setProperty(clave,valor);
+    const pintarTransparencia=nivel=>{
+        for(const [clave,valor] of Object.entries(opacidadesMaterial(nivel)))vistaMaterial.style.setProperty(clave,valor);
         if(!transparencia)return;
         fillRange(transparencia);
         valorTransparencia.value=`${nivel} %`;
@@ -348,7 +349,7 @@ export async function appearance(c,icons){
         vistaMaterial.classList.toggle('cristal',cristal);
         vistaMaterial.classList.toggle('solido',!cristal);
         if(transparencia)transparencia.disabled=!puedeAjustar||guardandoTransparencia||!cristal;
-        pintarTransparencia(modo,Number(transparencia?.value??50));
+        pintarTransparencia(Number(transparencia?.value??50));
     };
     elegir(c,d,'tema','tema',v=>{
         c.querySelector('.ap-horas').hidden=v!=='automatico';
@@ -372,7 +373,7 @@ export async function appearance(c,icons){
         finally{botonesMaterial.forEach(b=>{b.disabled=false;});}
     }));
     actualizarMaterial(d.tema);
-    transparencia?.addEventListener('input',()=>pintarTransparencia(d.tema,Number(transparencia.value)));
+    transparencia?.addEventListener('input',()=>pintarTransparencia(Number(transparencia.value)));
     transparencia?.addEventListener('change',async()=>{
         const valor=Number(transparencia.value);
         if(valor===d.cristal_transparencia)return;
@@ -381,7 +382,7 @@ export async function appearance(c,icons){
         try{await guardar(d,'cristal_transparencia',valor);}
         catch(err){
             transparencia.value=d.cristal_transparencia;
-            pintarTransparencia(d.tema,d.cristal_transparencia);
+            pintarTransparencia(d.cristal_transparencia);
             toast(String(err),'❌');
         }finally{
             guardandoTransparencia=false;
@@ -693,11 +694,11 @@ function lkMaqueta(d,{ancho,alto,fondo,usuario,bateria,editable=false,sel=''}){
         ${fondo?`<div class="ed-bg" style="background-image:url('${esc(fondo)}')"></div>`:''}<div class="lk-velo"></div>
         ${pieza('reloj',`${ver('bloqueo_fecha')?`<span class="lk-fecha" style="font-size:${q(LK.fecha)};${lkLetra(d,500)}">${esc(fecha)}</span>`:''}<span class="lk-hora" style="font-size:${q(d.bloqueo_reloj_tamano*lkEscala(d))};${lkLetra(d,d.bloqueo_reloj_grosor??400)}${d.bloqueo_reloj_color==='tono'?';color:var(--lk-tono)':''}">${hora.lineas.map(l=>`<span style="display:block">${esc(l)}</span>`).join('')}</span>${hora.periodo?`<span class="lk-periodo" style="font-size:${q(d.bloqueo_reloj_tamano*.18)}">${hora.periodo}</span>`:''}`,
             `text-align:${lkAlinear(d)};align-items:${{left:'flex-start',right:'flex-end',center:'center'}[lkAlinear(d)]};top:${d.bloqueo_reloj_y*100}cqh;left:${(d.bloqueo_reloj_x??.5)*100}%;transform:translateX(-${(d.bloqueo_reloj_x??.5)*100}%);width:max-content;max-width:100%;padding-inline:${q(8)};box-sizing:border-box`)}
-        ${pieza('acceso',`${foto}${ver('bloqueo_nombre')?`<span class="lk-nombre" style="font-size:${q(LK.nombre)};margin-top:${q(12)}">${esc(usuario.nombre)}</span>`:''}<span class="lk-campo" style="width:${q(LK.campoAncho)};height:${q(LK.campoAlto)};margin-top:${q(16)};padding:0 ${q(8)} 0 ${q(18)};gap:${q(10)};font-size:${q(16)}"><svg viewBox="0 0 24 24" style="width:${q(14)};height:${q(14)}" fill="currentColor"><path d="M6 10V7a6 6 0 0 1 12 0v3h1v12H5V10zm2 0h8V7a4 4 0 0 0-8 0z"/></svg><span style="opacity:.65">│</span><span class="lk-enviar" style="width:${q(36)};height:${q(36)};font-size:${q(24)}">→</span></span>`,`top:${(d.bloqueo_acceso_y+d.bloqueo_avatar_dy)*100}cqh;left:${d.bloqueo_avatar_x*100}%;transform:translateX(-${d.bloqueo_avatar_x*100}%);width:max-content`)}
+        ${pieza('acceso',`${foto}${ver('bloqueo_nombre')?`<span class="lk-nombre" style="font-size:${q(LK.nombre)};margin-top:${q(12)}">${esc(usuario.nombre)}</span>`:''}<span class="lk-campo" style="width:${q(LK.campoAncho)};height:${q(LK.campoAlto)};margin-top:${q(16)};padding:0 ${q(8)} 0 ${q(18)};gap:${q(10)};font-size:${q(16)}"><svg viewBox="0 0 24 24" style="width:${q(14)};height:${q(14)}" fill="none"><path d="M7.8 11V7.2a4.2 4.2 0 0 1 8.4 0V11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path><rect x="3.8" y="9.8" width="16.4" height="12" rx="4.2" fill="currentColor"></rect></svg><span style="opacity:.65">│</span><span class="lk-enviar" style="width:${q(36)};height:${q(36)};font-size:${q(24)}">→</span></span>`,`top:${(d.bloqueo_acceso_y+d.bloqueo_avatar_dy)*100}cqh;left:${d.bloqueo_avatar_x*100}%;transform:translateX(-${d.bloqueo_avatar_x*100}%);width:max-content`)}
         ${pieza('medios',`<span class="lk-media-cabecera" style="gap:${q(14)}"><span class="lk-arte" style="width:${q(LK.mediosArte)};height:${q(LK.mediosArte)};font-size:${q(40)}">♫</span><span class="lk-pista" style="font-size:${q(15)}"><b>${esc(_tr('Canción'))}</b><span>${esc(_tr('Artista'))}</span></span></span><span class="lk-media-progreso" style="margin-top:${q(12)};height:${q(16)}"><span></span></span><span class="lk-media-mandos" style="height:${q(40)};margin-top:${q(8)};font-size:${q(24)}">‹<b>▶</b>›</span>`,
             `left:${d.bloqueo_medios_x*100}%;transform:translateX(-${d.bloqueo_medios_x*100}%);top:${(mediosY/alto*100).toFixed(3)}cqh;width:${q(LK.mediosAncho)};height:${q(LK.mediosAlto)};padding:${q(16)}`,ver('bloqueo_medios'))}
-        <span class="lk-estado" style="right:${q(LK.margenEnergia+LK.energia+16)};top:${q(LK.margenEnergia)};height:${q(LK.energia)};font-size:${q(13)};gap:${q(12)}"><span>▰ ${Number.isFinite(parseInt(bateria?.percentage))?parseInt(bateria.percentage)+' %':'—'}</span><svg viewBox="0 0 24 24" style="width:${q(20)};height:${q(20)}" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1"/></svg></span>
-        ${pieza('energia',`<span class="lk-boton" style="width:${q(LK.energia)};height:${q(LK.energia)}"><svg viewBox="0 0 24 24" width="45%" height="45%" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.3 7.3a8 8 0 1 0 11.4 0"/></svg></span>`,
+        <span class="lk-estado" style="right:${q(LK.margenEnergia+LK.energia+16)};top:${q(LK.margenEnergia)};height:${q(LK.energia)};font-size:${q(13)};gap:${q(12)}"><span>▰ ${Number.isFinite(parseInt(bateria?.percentage))?parseInt(bateria.percentage)+' %':'—'}</span><svg viewBox="0 0 24 24" style="width:${q(20)};height:${q(20)}" fill="none"><circle cx="12" cy="18.6" r="2" fill="currentColor"/><path d="M7.9 14.6a5.8 5.8 0 0 1 8.2 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4.6 11.3a10.5 10.5 0 0 1 14.8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M1.4 8a15 15 0 0 1 21.2 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+        ${pieza('energia',`<span class="lk-boton" style="width:${q(LK.energia)};height:${q(LK.energia)}"><svg viewBox="0 0 24 24" width="45%" height="45%" fill="none"><g transform="translate(-1.224 -1.224) scale(1.102)"><path d="M12 3.500v8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6.500a7.500 7.500 0 1 0 10 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg></span>`,
             `left:auto;transform:none;right:${q(LK.margenEnergia)};top:${q(LK.margenEnergia)}`,ver('bloqueo_energia'))}
     </div>`;
 }
@@ -941,7 +942,10 @@ export async function input(c){
             toggle('toque_para_clic','Tocar para hacer clic',d.toque_para_clic,'Un toque con un dedo hace clic'),
             ...(d.agitar_cursor!==undefined?[toggle('agitar_cursor','Agitar el ratón para encontrar el cursor',d.agitar_cursor??true,'Agranda el cursor brevemente al agitar el ratón o el touchpad')]:[]),
         ]],
-        ['',[toggle('scroll_natural','Desplazamiento natural',d.scroll_natural,'El contenido sigue el movimiento de los dedos')]],
+        ['',[
+            toggle('scroll_natural','Desplazamiento natural del touchpad',d.scroll_natural,'El contenido sigue el movimiento de los dedos'),
+            ...(d.scroll_natural_raton!==undefined?[toggle('scroll_natural_raton','Desplazamiento natural del ratón',d.scroll_natural_raton,'Invierte el sentido de la rueda')]:[]),
+        ]],
         ['',GESTOS.map(([id,titulo,como])=>`<div class="detail-item detail-item-row tp-gesto" data-gesto="${id}" tabindex="0"><div class="detail-texts"><span class="dt">${esc(_tr(titulo))}</span><span class="ds">${esc(_tr(como))}</span></div></div>`)],
     ]);
     const tarjetas=[...c.querySelectorAll('.detail-card')];
@@ -956,7 +960,8 @@ export async function input(c){
     <div class="bk-seg tp-pestanas" role="tablist">${pest('apuntar','Apuntar y clic')}${pest('desplazar','Desplazamiento')}${pest('gestos','Más gestos')}</div>`);
     const vista=c.querySelector('.tp-vista');
     const estado=()=>{
-        vista.classList.toggle('natural',c.querySelector('[data-toggle="scroll_natural"]').classList.contains('active'));
+        const clave=vista.classList.contains('raton')?'scroll_natural_raton':'scroll_natural';
+        vista.classList.toggle('natural',c.querySelector(`[data-toggle="${clave}"]`).classList.contains('active'));
         vista.classList.toggle('sin-toque',!c.querySelector('[data-toggle="toque_para_clic"]').classList.contains('active'));
         const ag=c.querySelector('[data-toggle="agitar_cursor"]');
         if(ag)vista.classList.toggle('sin-agitar',!ag.classList.contains('active'));
@@ -964,13 +969,18 @@ export async function input(c){
     // El recorrido del cursor crece con la velocidad: -1..1 se lleva a 0,6..2,4
     // veces lo que se mueve el dedo.
     const velocidad=el=>vista.style.setProperty('--k',1.5+Number(el.value)*.9);
-    const mostrar=(demo,el)=>{vista.dataset.demo=demo;if(demo==='velocidad')velocidad(el);};
+    const mostrar=(demo,el)=>{
+        vista.dataset.demo=demo;
+        vista.classList.toggle('raton',el.dataset.toggle==='scroll_natural_raton');
+        if(demo==='scroll')estado();
+        if(demo==='velocidad')velocidad(el);
+    };
     const fila=(el,demo)=>{
         const f=el.closest('.detail-item');
         f.addEventListener('mouseenter',()=>mostrar(demo,el));
         f.addEventListener('focusin',()=>mostrar(demo,el));
     };
-    for(const [clave,demo] of Object.entries({velocidad_touchpad:'velocidad',velocidad_raton:'velocidad',toque_para_clic:'toque',agitar_cursor:'agitar',scroll_natural:'scroll'})){
+    for(const [clave,demo] of Object.entries({velocidad_touchpad:'velocidad',velocidad_raton:'velocidad',toque_para_clic:'toque',agitar_cursor:'agitar',scroll_natural:'scroll',scroll_natural_raton:'scroll'})){
         const el=c.querySelector(`[data-config="${clave}"],[data-toggle="${clave}"]`);
         if(!el)continue;
         fila(el,demo);
@@ -1388,7 +1398,7 @@ export async function home(c){
         const porDefecto=mismaLista(widgetsBarra,WIDGETS_DEFECTO);
         const sinCambios=mismaLista(widgetsBarra,widgetsGuardados);
         return `<div class="detail-item detail-item-row pw-cab"><div class="detail-texts"><span class="dt">${esc(_tr('Widgets'))}</span><span class="ds">${esc(_tr('Arrastra los widgets para ordenarlos en la barra, de izquierda a derecha; el último queda pegado a la esquina. Suéltalos en la caja de abajo para quitarlos y arrástralos de ahí a la barra para añadirlos. Los cambios no se aplican hasta pulsar Aplicar.'))}</span></div><div class="pw-botones"><button type="button" class="btn btn-secondary" id="pw-restablecer"${porDefecto?' disabled':''}>${esc(_tr('Restablecer'))}</button><button type="button" class="btn btn-primary" id="pw-aplicar"${sinCambios?' disabled':''}>${esc(_tr('Aplicar'))}</button></div></div>
-            <div class="esc-vista pw-vista ${tono()}" data-vista-material><div class="esc-panel pw-zona pw-zona-barra" data-zona="barra" style="--alto:${altosPanel[panelTam]}px">${widgetsBarra.map(w=>chipWidget(w)).join('')}<span class="pw-pista">${esc(_tr('La barra no lleva ningún widget. Arrastra uno aquí.'))}</span></div></div>
+            <div class="vista-mat esc-vista pw-vista ${tono()}" data-vista-material><div class="mat esc-panel pw-zona pw-zona-barra" data-zona="barra" style="--alto:${altosPanel[panelTam]}px">${widgetsBarra.map(w=>chipWidget(w)).join('')}<span class="pw-pista">${esc(_tr('La barra no lleva ningún widget. Arrastra uno aquí.'))}</span></div></div>
             <div class="pw-zona" data-zona="libres">${libres.map(w=>chipWidget(w,true)).join('')}<span class="pw-pista">${esc(_tr('Todos los widgets están en la barra.'))}</span></div>`;
     };
     const ejes=`<div class="bk-temp-ejes" aria-hidden="true"><span>${esc(_tr('Pequeño'))}</span><span>${esc(_tr('Grande'))}</span></div>`;
@@ -1396,11 +1406,10 @@ export async function home(c){
         ${escritorioMini(tono(),false,true)}
         <input class="esc-nombre" data-i="${i}" maxlength="24" value="${esc(nm)}" aria-label="${esc(_tr('Nombre del escritorio'))} ${i+1}">
     </div>`).join('');
-    c.innerHTML=renderHeader('Escritorio')+`<div class="ap esc" style="--ap-acento:${colorAcento(d.acento,oscuro)};--esc-alto-panel:${altosPanel[panelTam]}px${fondo?`;--ap-fondo:url('${esc(fondo)}')`:''}">
-        <div class="esc-vista ${tono()}" data-vista-material aria-hidden="true">
-            <div class="esc-panel" style="height:${altosPanel[panelTam]}px"><div class="dock-desks">${dots}</div><span class="dock-desk-name">${esc(names[0])}</span></div>
-            <div class="esc-aviso"><strong>${esc(_tr('Notificaciones'))}</strong><span>${esc(_tr('Este es un aviso de prueba de Ajustes.'))}</span></div>
-            <div class="dock-bar" style="--dock:${size}px">${tiles}</div>
+    c.innerHTML=renderHeader('Escritorio')+`<div class="ap esc" style="--ap-acento:${colorAcento(d.acento,oscuro)};--esc-alto-panel:${altosPanel[panelTam]}px;${estiloMaterial(d.cristal_transparencia??50)}${fondo?`;--ap-fondo:url('${esc(fondo)}')`:''}">
+        <div class="vista-mat esc-vista ${tono()}" data-vista-material aria-hidden="true">
+            <div class="mat esc-panel" style="height:${altosPanel[panelTam]}px"><div class="dock-desks">${dots}</div><span class="dock-desk-name">${esc(names[0])}</span></div>
+            <div class="mat dock-bar" style="--dock:${size}px">${tiles}</div>
         </div>
         ${renderSection('Dock')}
         <div class="theme-block">
@@ -1601,6 +1610,40 @@ export async function accessibility(c){
         return grupos;
     });
 }
+/** Los gestos son un paquete aparte (bookos-extras): sin él, la fila lo instala
+ *  y con él pasa a ser un interruptor. */
+async function gestosTactiles(lista){
+    let g;
+    try{g=JSON.parse(await tauriInvoke('get_gestos_tactiles'));}
+    catch(e){lista.innerHTML=renderInfoItem('No se pudo leer el estado de los gestos');return;}
+    if(!lista.isConnected)return;
+    const desc='Cambia de escritorio, vuelve atrás y abre las notificaciones deslizando desde los bordes';
+    if(g.instalado){
+        lista.innerHTML=renderRowItem('Navegación por gestos',desc,renderToggle('gestos-tactiles',g.activo));
+        // Sin esto el interruptor cambia la explicación por «Activado».
+        lista.querySelector('.ds').dataset.custom='1';
+        setupToggle('gestos-tactiles',async activo=>{
+            const r=JSON.parse(await tauriInvoke('set_gestos_tactiles',{enable:activo}));
+            if(!r.ok)throw new Error(r.error);
+        });
+        return;
+    }
+    if(!g.instalable){
+        lista.innerHTML=renderInfoItem('Navegación por gestos','No disponible: falta el repositorio de BookOS');
+        return;
+    }
+    lista.innerHTML=renderRowItem('Navegación por gestos',desc,`<button type="button" class="btn btn-primary btn-sm">${_tr('Instalar')}</button>`);
+    const boton=lista.querySelector('button');
+    boton.addEventListener('click',async()=>{
+        boton.disabled=true;boton.textContent=_tr('Instalando…');
+        try{
+            const r=JSON.parse(await tauriInvoke('install_gestos_tactiles'));
+            if(r.ok){toast('Gestos táctiles instalados');await gestosTactiles(lista);return;}
+            if(!r.cancelado)toast(r.error,'❌');
+        }catch(e){toast(String(e),'❌');}
+        boton.disabled=false;boton.textContent=_tr('Instalar');
+    });
+}
 export async function advanced(c){
     await page(c,'Funciones avanzadas',d=>{
         const captura=[];
@@ -1621,6 +1664,8 @@ export async function advanced(c){
     const card=cardsList[cardsList.length-1]; if(!card)return;
     card.insertAdjacentHTML('afterend',renderSection('Energía y firmware')+renderCard([renderInfoItem('Comprobando capacidades…')]));
     const list=card.nextElementSibling.nextElementSibling;
+    cardsList[0].insertAdjacentHTML('afterend',renderSection('Gestos táctiles')+renderCard([renderInfoItem('Cargando…')]));
+    gestosTactiles(cardsList[0].nextElementSibling.nextElementSibling);
     try{
         const controls=JSON.parse(await tauriInvoke('get_firmware_power_controls'));
         list.innerHTML=controls.length?controls.map(x=>renderRowItem(x.label,'',renderToggle('fw-'+x.id,x.value))).join(''):renderInfoItem('El kernel o el firmware no exponen controles compatibles.');
@@ -1692,7 +1737,7 @@ function tipoAudio(x){
 /// available». Ofrecerlos es ofrecer un sitio por el que no va a sonar nada.
 /// El que está en uso se enseña siempre, para no dejar la lista sin marca.
 const conectado=(x,actual)=>x.name===actual||!(x.ports||[]).length||x.ports.some(p=>p.availability!=='not available');
-const _MARCA='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const _MARCA='<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><g transform="translate(-1.620 -1.620) scale(1.135)"><path d="M4.500 12.500l5 5L19.500 6.500" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
 const iconoAudio=nombre=>ico(nombre,{size:20});
 // La pestaña y la vista viven fuera de la función: cada StateChanged repinta
 // la página y sin esto se volvería siempre a Salida, o de Avanzado a Sonido.
